@@ -344,6 +344,10 @@
   .mw-diagram .mw-d-new { stroke-dasharray: 4 3; }
   .mw-diagram .mw-d-trackline { stroke-width: 6; opacity: 0.5; }
   .mw-diagram .mw-d-file { fill: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); stroke: var(--mw-accent-text); stroke-width: 1; rx: 4; }
+  .mw-diagram .mw-d-progcut { fill: none; stroke: #8fa8ff; stroke-opacity: 0.35; stroke-linecap: round; stroke-linejoin: round; }
+  .mw-diagram .mw-d-pinhole { fill: color-mix(in srgb, #8fb3ff 22%, var(--color-surface)); stroke: #8fb3ff; stroke-width: 1.5; }
+  .mw-diagram .mw-d-hit { fill: none; stroke: var(--mw-warn); stroke-width: 2; }
+  .mw-diagram .mw-d-flip { stroke: #8fb3ff; stroke-width: 1.5; stroke-dasharray: 8 4; fill: none; }
   .mw-diagram .mw-d-pin { fill: color-mix(in srgb, var(--color-text-primary) 30%, transparent); stroke: var(--color-text-secondary); stroke-width: 1; }
   .mw-welcome { display: flex; flex-direction: column; gap: 14px; }
   .mw-welcome-title { margin: 0; font-size: 1.35rem; font-weight: 700; }
@@ -1845,6 +1849,7 @@
           </div>
         </div>
         <label class="mw-check" title="Load the part's program first. Any spoilboard hole where its bit (its edge, rapids too) would pass within 1 mm of the bolt head or pin is left out, and the nearest clear hole used instead, with X0 Y0 where the XY0 Picker's Set will put it on the stock (or where it is now). A bolt head is taken to stand about the bolt's width high, on the stock or in its counterbore."><input type="checkbox" id="mw-sh-avoid" checked> Clear of the loaded program</label>
+        <svg class="mw-diagram mw-sh-diagram" id="mw-sh-top" viewBox="0 0 700 260" role="img" aria-label="Top view, to scale: the stock over the spoilboard's holes, the holes Stock Holes cuts in it, and the loaded program's cuts." hidden></svg>
         <svg class="mw-diagram mw-sh-diagram" id="mw-sh-diagram" viewBox="0 0 700 214" role="img" aria-label="Side view of the stock on the spoilboard: where Z0 is and how deep each hole goes."></svg>
         <p class="mw-hint" id="mw-sh-summary"></p>
         <div><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-sh-place" hidden title="Opens the XY0 Picker in Stock mode: tap the holes your pins are in, or use Current X0 Y0 on a corner, and give the stock's size and thickness.">Place the Stock in the XY0 Picker</button>
@@ -11487,6 +11492,73 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     } else say('Z0\u2019s height can\u2019t be checked yet', 'mw-d-note');
     $('mw-sh-diagram').innerHTML = out.join('');
   }
+  // Stock Holes' top view, to scale: the stock over the spoilboard's holes
+  // round it, the holes it cuts (bolts, counterbores, pins, the slot), the
+  // flip line, X0 Y0 and the loaded program's cuts where they'll run.
+  function stockTopDiagram(s) {
+    var svg = $('mw-sh-top'), r = s.rect;
+    svg.toggleAttribute('hidden', !r);
+    if (!r) return;
+    var d = dgKit(), o = s.o, hh = readHoles(), u = ' ' + unitName();
+    var sw = r.maxX - r.minX, sl = r.maxY - r.minY, pad = Math.max(sw, sl) * 0.12 + 10;
+    var bx0 = r.minX - pad, bx1 = r.maxX + pad, by0 = r.minY - pad, by1 = r.maxY + pad;
+    var AX0 = 20, AX1 = 680, AY0 = 26, AY1 = 226, sc = Math.min((AX1 - AX0) / (bx1 - bx0), (AY1 - AY0) / (by1 - by0));
+    var ox = AX0 + ((AX1 - AX0) - (bx1 - bx0) * sc) / 2, oy = AY0 + ((AY1 - AY0) - (by1 - by0) * sc) / 2;
+    var X = function(x) { return ox + (x - bx0) * sc; }, Y = function(y) { return oy + (by1 - y) * sc; };
+    d.text(20, 14, 'Top view, to scale: stock ' + +shown(sw) + ' \u00d7 ' + +shown(sl) + u + ', ' + (s.fix ? 'its pin and bolt holes' : s.pins ? 'its flip pin holes' : 'its bolt holes') + ' over the spoilboard\u2019s', 'mw-d-note');
+    d.rect('mw-d-spoil', X(bx0), Y(by1), X(bx1), Y(by0));
+    // The spoilboard's holes round the stock.
+    holes.grid.forEach(function(q) {
+      if (q.hidden || q.suppressed || q.x < bx0 || q.x > bx1 || q.y < by0 || q.y > by1) return;
+      d.circ('mw-d-hole', X(q.x), Y(q.y), (hh ? holeR(q, hh) : 4) * sc);
+    });
+    d.rect('mw-d-stock mw-d-veil', X(r.minX), Y(r.maxY), X(r.maxX), Y(r.minY));
+    // The loaded program's cuts below Z0, as wide as its bit, where they'll run.
+    var p = s.prog, pl = p ? programPlace(p) : null, off = pl ? programAim(pl).off : null;
+    if (p && off && pl.bitMm > 0 && p.cuts.segs.length) {
+      // segs: six numbers a move (x0 y0 z0 x1 y1 z1); a long program is thinned to about 4000 moves.
+      var segs = p.cuts.segs, n = segs.length / 6, step = 6 * Math.max(1, Math.ceil(n / 4000)), dd = [];
+      for (var i = 0; i + 5 < segs.length; i += step) {
+        if (segs[i + 2] < 0 || segs[i + 5] < 0) dd.push('M' + X(segs[i] + off.x).toFixed(1) + ' ' + Y(segs[i + 1] + off.y).toFixed(1) + 'L' + X(segs[i + 3] + off.x).toFixed(1) + ' ' + Y(segs[i + 4] + off.y).toFixed(1));
+      }
+      if (dd.length) d.path('mw-d-progcut" stroke-width="' + Math.max(1, pl.bitMm * sc).toFixed(1), dd.join(''));
+    }
+    // The holes it cuts: counterbores first, so the holes draw over them.
+    var cuts = o.holes || [];
+    cuts.filter(function(h) { return / counterbore$/.test(h.label); }).forEach(function(h) { d.circ('mw-d-cut', X(h.x), Y(h.y), h.diaMm / 2 * sc); });
+    cuts.filter(function(h) { return !/ counterbore$/.test(h.label); }).forEach(function(h) {
+      var pin = / pin( slot)?$/.test(h.label), cls = pin ? 'mw-d-pinhole' : 'mw-d-cuthole', rr = h.diaMm / 2 * sc;
+      if (h.slotMm > 0) {
+        // A slot: the round hole stretched slotMm toward the other pin, centered on the hole.
+        var hx = h.ux * h.slotMm / 2, hy = h.uy * h.slotMm / 2, a = X(h.x - hx), b = Y(h.y - hy), c = X(h.x + hx), e = Y(h.y + hy);
+        var nx = -(e - b), ny = c - a, nl = Math.hypot(nx, ny) || 1; nx = nx / nl * rr; ny = ny / nl * rr;
+        d.path(cls, 'M' + (a + nx).toFixed(1) + ' ' + (b + ny).toFixed(1) + 'L' + (c + nx).toFixed(1) + ' ' + (e + ny).toFixed(1) +
+          'A' + rr.toFixed(1) + ' ' + rr.toFixed(1) + ' 0 0 1 ' + (c - nx).toFixed(1) + ' ' + (e - ny).toFixed(1) + 'L' + (a - nx).toFixed(1) + ' ' + (b - ny).toFixed(1) +
+          'A' + rr.toFixed(1) + ' ' + rr.toFixed(1) + ' 0 0 1 ' + (a + nx).toFixed(1) + ' ' + (b + ny).toFixed(1) + 'Z');
+      } else d.circ(cls, X(h.x), Y(h.y), rr);
+    });
+    // Holes the program passes near (Clear of the loaded program unticked).
+    (s.inCuts || []).forEach(function(q) { d.circ('mw-d-hit', X(q.x), Y(q.y), Math.max(6, (hh ? holeR(q, hh) : 4) * sc + 4)); });
+    // Their names, when there are few enough to read.
+    var named = (s.pinsAt || []).concat(s.chosen || []);
+    if (named.length <= 12) named.forEach(function(q) { d.text(X(q.x) + 7, Y(q.y) - 7, holeName(q), 'mw-d-note mw-d-h'); });
+    // The flip line, across the stock and a little past it.
+    if (s.flip) {
+      if (s.flip.axis === 'x') d.line('mw-d-flip', X(r.minX - pad / 2), Y(s.flip.lineMm), X(r.maxX + pad / 2), Y(s.flip.lineMm));
+      else d.line('mw-d-flip', X(s.flip.lineMm), Y(r.minY - pad / 2), X(s.flip.lineMm), Y(r.maxY + pad / 2));
+    }
+    // X0 Y0, where the program will put it.
+    if (o.wcs && o.wcs.x >= bx0 && o.wcs.x <= bx1 && o.wcs.y >= by0 && o.wcs.y <= by1) d.origin(X(o.wcs.x), Y(o.wcs.y), (o.wcsName || 'G54') + ' X0 Y0');
+    // Legend.
+    var lx = 20, ly = 248, key = function(draw, label, w) { draw(lx + 6, ly - 4); d.text(lx + 16, ly, label, 'mw-d-note'); lx += w; };
+    if (!s.pins) key(function(x, y) { d.circ('mw-d-cuthole', x, y, 5); }, 'bolt hole' + (s.hasCb ? ' (ring: counterbore)' : ''), s.hasCb ? 170 : 90);
+    if (s.pins || s.fix) key(function(x, y) { d.circ('mw-d-pinhole', x, y, 5); }, 'pin hole' + (s.slotMm > 0 ? ' / slot' : ''), 110);
+    key(function(x, y) { d.circ('mw-d-hole', x, y, 5); }, 'spoilboard hole', 110);
+    if (s.flip) key(function(x, y) { d.line('mw-d-flip', x - 6, y, x + 6, y); }, 'flip line', 80);
+    if (p && off) key(function(x, y) { d.line('mw-d-progcut', x - 6, y, x + 6, y); }, 'program\u2019s cuts', 110);
+    if ((s.inCuts || []).length) key(function(x, y) { d.circ('mw-d-hit', x, y, 6); }, 'in the cuts\u2019 way', 110);
+    d.put('mw-sh-top');
+  }
   function renderStockHoles() {
     fillShGrids();
     var s = stockHoleSettings(), o = s.o, u = ' ' + unitName(), text = '';
@@ -11538,6 +11610,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-sh-zeropin').hidden = !(s.pins && s.flip && !s.probs.length);
     $('mw-sh-place').hidden = !!s.rect && $('mw-stock-t').value.trim() !== '';
     $('mw-sh-summary').textContent = text;
+    stockTopDiagram(s);
     stockDiagram(s);
     showProblems($('mw-sh-note'), s.probs);
     // A Z0 that can't be checked or looks off shows by Generate, not in the summary.
