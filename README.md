@@ -668,8 +668,9 @@ holes, chamfers and labels use only the holes wholly on it, 3 mm in from its edg
 chamfers and labels stay at least 3 mm in too; nothing cuts deeper than its thickness (Thick), and Z0 goes
 on its top. Once the spoilboard height is recorded, Generate refuses unless Z0 is T above it (so a
 stale Thick is caught), and the program stops if Z0 moves after Generate; it lifts to Safe Z between
-holes, over the clamps. For through holes, put a sacrificial sheet under the stock, or line its holes
-up over the spoilboard's and keep them no bigger.
+holes, over the clamps. The **Stock** button by Hole Depth puts Thick in (as measured with Probe Stock
+Top, or typed): holes right through the stock and no further. For through holes, put a sacrificial sheet
+under the stock, or line its holes up over the spoilboard's and keep them no bigger.
 
 **No holes, just lines:** **Grid lines** lasers (grblHAL's laser mode, `$32=1`), V-bit engraves or pen draws a line
 along every row and column of Setup's grids, crossing exactly where the holes would be, half a spacing past

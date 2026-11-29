@@ -3,6 +3,11 @@
 What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). Install or update from
 [Releases](https://github.com/tmuka/ncsender-plugin-spoilboard-toolbox/releases).
 
+## Unreleased
+
+### ✨ New
+- **Stock button by Hole Depth:** in Cut Board's Dog holes with Into the stock on top ticked, a Stock button beside Hole Depth puts in the stock's thickness (the XY0 Picker's Thick, as measured with Probe Stock Top), so the holes go right through the stock and no further, as QuickCut's Stock button by Total Depth.
+
 ## 0.5.20: Angled stock turns that land on the stock
 
 ### ✨ Changed

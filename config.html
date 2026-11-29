@@ -448,6 +448,12 @@
   #mw-cal label[for=mw-cal-mode] { font-size: 0.85rem; font-weight: 600; color: var(--color-text-secondary); }
   .mw-cal-list { margin: 0; padding-left: 18px; font-variant-numeric: tabular-nums; }
   .mw-cal-list:empty { display: none; }
+  /* The stock's thickness (the XY0 Picker's Thick) into a depth, beside its label, as QuickCut's Stock button by Total Depth. */
+  .mw-field > label:has(> .mw-stock-depth:not([hidden])) { display: flex; align-items: center; gap: 6px; }
+  button.mw-stock-depth { margin: 0 0 0 auto !important; padding: 0 8px !important; min-height: 0 !important; height: 20px; line-height: 18px; font-size: 0.72rem !important; font-weight: 600; border-radius: 999px !important; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent) !important; background: transparent !important; color: var(--mw-accent-text) !important; }
+  button.mw-stock-depth:hover { background: color-mix(in srgb, var(--color-accent) 14%, transparent) !important; }
+  button.mw-stock-depth[hidden] { display: none !important; }
   .mw-label-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
   /* Bit Diameter's tool menu with a tool changer (as QuickCut's): a label button, a filter on top, the tool table. */
   .mw-wrapper { position: relative; }
@@ -1397,7 +1403,7 @@
             <input class="mw-input" type="text" autocomplete="off" spellcheck="false" data-unit="length" id="mw-cut-thick" value="" placeholder="measure it" title="How thick the spoilboard is: measure it. Hole Depth can't be more, so the bit never cuts into what's under it.">
           </div>
           <div class="mw-field mw-cut-only" data-for="holes export">
-            <label for="mw-cut-depth">Hole Depth (<span class="mw-unit">mm</span>)</label>
+            <label for="mw-cut-depth"><span>Hole Depth (<span class="mw-unit">mm</span>)</span><button type="button" class="mw-stock-depth" id="mw-cut-depth-stock" hidden>Stock</button></label>
             <input class="mw-input" type="text" autocomplete="off" spellcheck="false" data-unit="length" id="mw-cut-depth" value="18.05" title="How deep each hole goes below Z0 (the spoilboard's top, or the stock's with Into the stock on top ticked). Leave a little under it unless there's a sacrificial layer below.">
           </div>
           <div class="mw-field" data-for="holes tracks fit stock">
@@ -9990,6 +9996,19 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     else if (o.rpm > 0 && state.spindleMin > 0 && o.rpm < state.spindleMin) out['mw-cut-rpm'] = 'Spindle RPM is less than the spindle\u2019s min ($31), ' + state.spindleMin + ' (0: no spindle)';
     return out;
   }
+  // Into the stock on top, with the stock's thickness known (the XY0
+  // Picker's Thick, measured with Probe Stock Top or typed): a Stock button
+  // by Hole Depth puts it in, so the holes go right through the stock and
+  // no further (Hole Depth can't be more).
+  function stockDepthButton(o) {
+    var b = $('mw-cut-depth-stock'), mm = o.plateOn ? o.plateThickMm : NaN;
+    b.hidden = !(mm > 0);
+    if (b.hidden) return;
+    var text = +shown(mm) + ' ' + unitName();
+    b.title = 'Hole Depth = ' + text + ', the stock\u2019s thickness (the XY0 Picker\u2019s Thick): right through the stock, not into the spoilboard.';
+    b.setAttribute('aria-label', 'Use the stock\u2019s thickness for Hole Depth, ' + text);
+    b.setAttribute('aria-pressed', Math.abs(o.depthMm - mm) < 0.001 ? 'true' : 'false');
+  }
   // Cut Board's own numbers, flagged by the field as holeCutProblems lists
   // them beside Generate (a blank Spoilboard Thickness only there).
   function flagCutFields(o) {
@@ -10010,6 +10029,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   function renderCut() {
     var o = cutSettings(), probs = dogHoleProblems(o), g = holes.grid;
     flagCutFields(o);
+    stockDepthButton(o);
     var sizes = {};
     o.holes.forEach(function(q) {
       var key = shown(q.diaMm) + ' ' + unitName() + ' (' + (o.bitMm > 0 ? CUT_METHODS[holeCutMethod(q.diaMm, o.bitMm)] : '?') + ')';
@@ -11592,6 +11612,15 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     });
     if (state.atc) wireToolMenu();
     else $('mw-cut-bit-label').addEventListener('click', function(evt) { evt.preventDefault(); cutLoadedBit(); });
+    $('mw-cut-depth-stock').addEventListener('click', function(evt) {
+      evt.preventDefault();
+      var mm = cutSettings().plateThickMm;
+      if (!(mm > 0)) return;
+      var d = $('mw-cut-depth');
+      d.value = String(+shown(mm));
+      d.dispatchEvent(new Event('input', { bubbles: true }));
+      d.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     fillPenMenus();
     readPens().then(renderCutTab);
     if (!state.atc) $('mw-cut-bit-label').addEventListener('keydown', function(evt) {
@@ -12137,7 +12166,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         '<li>Then set Hole Diameter to the line&rsquo;s width and zero on the crossings, as for any lasered grid.</li></ul>',
       '<p><strong>Laser test:</strong> a small cross, a grid crossing&rsquo;s shape, for every pair of powers (columns) and feeds (rows), labeled, on scrap of the same material with X0 Y0 on its front left corner and the laser focused on its top.</p>' +
         '<p>Pick the crispest cross and use its power and feed for Grid lines and Labels. The summary gives the scrap size it needs.</p>',
-      '<p><strong>Into the stock on top:</strong> tick it to cut stock on top of the spoilboard (a removable MDF sheet, say) with a copy of the spoilboard&rsquo;s grid, instead of cutting the spoilboard itself. It&rsquo;s the XY0 Picker&rsquo;s <strong>Stock</strong>: where it&rsquo;s placed (<strong>Against Pins</strong> or <strong>Corner on X0 Y0</strong>), its size and its thickness (Thick).</p><ul>' +
+      '<p><strong>Into the stock on top:</strong> tick it to cut stock on top of the spoilboard (a removable MDF sheet, say) with a copy of the spoilboard&rsquo;s grid, instead of cutting the spoilboard itself. It&rsquo;s the XY0 Picker&rsquo;s <strong>Stock</strong>: where it&rsquo;s placed (<strong>Against Pins</strong> or <strong>Corner on X0 Y0</strong>), its size and its thickness (Thick). The <strong>Stock</strong> button by Hole Depth puts Thick in, for holes right through the stock (as QuickCut&rsquo;s Stock button by Total Depth).</p><ul>' +
         '<li>Dog holes, Chamfers and Labels use only the holes wholly on it, 3 mm in from its edges.</li>' +
         '<li>T-track slots, Grid lines, chamfers and labels stay at least 3 mm in from its edges (more for a slot&rsquo;s width or a V-bit).</li>' +
         '<li>Nothing cuts deeper than its thickness; Z0 on its top. With the spoilboard height recorded, Generate refuses unless Z0 is the stock&rsquo;s thickness above it; the program stops if Z0 moves afterwards, and lifts to Safe Z between holes, over the clamps.</li></ul>' +
