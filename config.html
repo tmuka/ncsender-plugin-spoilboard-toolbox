@@ -668,6 +668,10 @@
   .mw-zoom-level { min-width: 2.6em; text-align: center; }
   .mw-mapstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--color-border); }
   .mw-mapstrip .mw-btn { min-height: 44px !important; padding: 6px 14px !important; }
+  .mw-hole-go { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+  .mw-hole-go .mw-input { width: 72px !important; min-height: 44px; text-align: center; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+  .mw-hole-go .mw-btn { padding: 6px 10px !important; }
+  .mw-hole-map:focus { outline: none; }
   .mw-mapstrip-end { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
   .mw-mapstrip .mw-fav-chip { min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; font-size: 0.85rem; }
   .mw-favs { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -874,9 +878,10 @@
               <button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-dev-rotate" hidden aria-pressed="false" title="Development only (localStorage sbt-dev = 1): preview the machine turned a quarter, X and Y travel swapped. Commands, macros and programs are refused while it's on.">Rotate (dev)</button>
             </div>
           </div>
-          <svg class="mw-hole-map" id="mw-hole-map" role="img" aria-label="The machine's travel with the spoilboard's dog holes or grid crossings; click one to pick it."></svg>
+          <svg class="mw-hole-map" id="mw-hole-map" role="img" tabindex="-1" aria-label="The machine's travel with the spoilboard's dog holes or grid crossings; click one to pick it, or type its name (H3)."></svg>
           <div class="mw-mapstrip" id="mw-mapstrip">
             <button type="button" class="mw-btn mw-btn-small" id="mw-hole-nearest" title="Pick the hole nearest the spindle: jog roughly over a hole, then use the grid's exact position. In Stock mode it does what tapping that hole does: Against Pins, a pin in it; Corner on X0 Y0, the stock's corner on it.">Pick Nearest Hole</button>
+            <form class="mw-hole-go" id="mw-hole-go-form" autocomplete="off"><input class="mw-input" type="text" id="mw-hole-go" spellcheck="false" maxlength="16" placeholder="H3" aria-label="Hole name" title="Type a hole's name (its row letter, then its column: H3) and press Enter: in Hole mode it picks it; in Stock mode, Against Pins, it puts a pin in it (or takes it out); Corner on X0 Y0, it puts the stock's corner on it, as a favorite does. With the map clicked, just start typing. Another grid's hole: its number first, 2:H3."><button type="submit" class="mw-btn mw-btn-small mw-btn-quiet">Go</button></form>
             <span class="mw-favs" id="mw-favs"></span>
             <span class="mw-mapstrip-end"><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-block-area" aria-pressed="false" title="Mark a clamp or fixture on the map for this job: drag a rectangle. This map then won't pick its holes, and Go to and Set won't target a point inside it. It's only a reminder for this picker: jogging, jobs and the keyboard macros don't know about it. Tap an excluded area to remove it.">Exclude Picks</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-block-clear" hidden title="Remove every excluded area.">Clear Exclusions</button></span>
           </div>
@@ -7174,6 +7179,16 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     ROOT.addEventListener('input', function(evt) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(evt.target.tagName)) saveLater(); });
     window.addEventListener('pagehide', saveNow);
     $('mw-unit-badge').textContent = state.imperial ? 'IMPERIAL (in)' : 'METRIC (mm)';
+    $('mw-hole-go-form').addEventListener('submit', function(evt) { evt.preventDefault(); goToTypedHole(); });
+    // With the map clicked, typing a letter starts a hole name in the box.
+    $('mw-hole-map').addEventListener('keydown', function(evt) {
+      if (evt.ctrlKey || evt.metaKey || evt.altKey || !/^[A-Za-z0-9]$/.test(evt.key)) return;
+      evt.preventDefault(); evt.stopPropagation();
+      var box = $('mw-hole-go');
+      box.value = evt.key.toUpperCase();
+      box.focus();
+    });
+    $('mw-hole-map').addEventListener('pointerdown', function() { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) $('mw-hole-map').focus({ preventScroll: true }); });
     $('mw-hole-map').addEventListener('click', function(evt) {
       // Not the click a paint or block gesture ends with, even if Escape
       // left the mode mid-drag.
@@ -9159,6 +9174,39 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     renderFavs();
     updatePicked();
     if (!live && cal && !$('mw-cal').hidden) renderNext();
+  }
+  // A typed hole name: a grid hole's tag (H3; another grid's with its
+  // number first, 2:H3 or 2 H3), or a listed hole's name. Visible, usable
+  // holes only; without a grid number the grid in Setup comes first.
+  // { i } or { why }.
+  function findHoleByName(text) {
+    var s = String(text || '').trim();
+    if (!s) return { why: '' };
+    var m = /^(\d+)\s*[:.\s]\s*([A-Za-z]+\s*\d+)$/.exec(s), layer = m ? +m[1] - 1 : null, tag = (m ? m[2] : s).replace(/\s+/g, '').toUpperCase();
+    var hits = [];
+    holes.grid.forEach(function(p, i) {
+      if (p.hidden || p.suppressed) return;
+      if (p.col != null ? p.tag && p.tag.toUpperCase() === tag && (layer == null || (p.layer || 0) === layer) : String(p.name || '').trim().toUpperCase() === s.toUpperCase()) hits.push(i);
+    });
+    if (!hits.length) return { why: 'No hole ' + s.toUpperCase() + (layer != null ? ' in ' + gridName(layer) : '') + ' on the map: a row letter, then its column (H3).' };
+    var own = hits.filter(function(i) { return (holes.grid[i].layer || 0) === (holes.activeGrid || 0); });
+    var i = own.length ? own[0] : hits[0];
+    if (holes.grid[i].blocked) return { why: holeName(holes.grid[i]) + ' is in ' + holes.grid[i].zone + ': it can\u2019t be picked.' };
+    return { i: i };
+  }
+  // What a typed hole does: what tapping it does (Hole: pick it; Against
+  // Pins: a pin in or out), and in Corner on X0 Y0 what a favorite does.
+  function goToTypedHole() {
+    var box = $('mw-hole-go'), f = findHoleByName(box.value), status = $('mw-hole-status');
+    if (f.i == null) { if (f.why) { status.setAttribute('data-state', 'bad'); status.textContent = f.why; } return; }
+    box.value = '';
+    if (holes.zeroMode !== 'stock') pickHole(f.i);
+    else if (holes.stockBy === 'pins') togglePin(f.i);
+    else {
+      stockOnFavorite(holes.grid[f.i]);
+      status.setAttribute('data-state', 'ok');
+      status.textContent = 'The stock\u2019s ' + stockPointName($('mw-stock-corner').value) + ' on ' + holes.stockAnchor.at + '.';
+    }
   }
   function pickHole(i) {
     disarmGoto();
@@ -12293,7 +12341,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       '<strong>Your spoilboard&rsquo;s holes are a precision fixture; this turns them into work zero.</strong> Jog roughly near a hole, tap <strong>Pick Nearest Hole</strong>, hold <strong>Set</strong>, and X0 Y0 is exactly on its center or edge: no edge finder, no XY probe, nothing typed, and the same zero next time. Or switch to <strong>Stock</strong>, tap the holes your pins are in, and zero on the stock pushed against them: its corner, an edge or its center, worked out from the pins. <strong>Measure Holes</strong> fits the grid to your real board, with a 3D probe or a pin centered by eye. Missing holes, T-tracks, several grids, custom pins and a profile per board each have a Help page of their own.',
       '<strong>For example:</strong> push the stock against pins in B4, B6 (its front edge) and C3 (its left edge). In <strong>Stock</strong>, tap those three holes: the stock\u2019s front left corner is a pin radius right of column 3 and behind row B, and the card above Set says so with the numbers. Hold <strong>Set</strong>: no edge finder, no XY probe, nothing typed. Pick its center (or any other dot) and it also needs the stock&rsquo;s size: type it, or jog over the far corner and press <strong>Far Corner Is Here</strong>.',
       'Puts a work offset&rsquo;s X0 Y0 on a spoilboard hole (a dog hole, say), or on a crossing of a grid lasered or engraved on the spoilboard, without moving the machine: hold <strong>Set</strong> for a second (like Go to, so a stray tap can&rsquo;t change your zero) and it sets the work offset there, without moving (G10 L2). The chips above it pick the work offset Set changes, and say so in words: <strong>active</strong> is the one ncSender is using, <strong>setting</strong> the one Set changes, <strong>paired</strong> the stock bottom offset. Tap the active one to follow whichever is active; tap another, or one under <strong>More</strong> (G58 to G59.3; the ones the Z0 macros store values in can&rsquo;t be picked), to set that one. Picking one doesn&rsquo;t switch ncSender to it: Set turns amber and says it isn&rsquo;t the active offset, and <strong>Make G55 Active</strong> (say) appears and does, while the machine is idle. Under Set&rsquo;s name, how far it moves X0 Y0. When the work offset already has the zero Set would put down, the button reads <strong>already set</strong>. The machine has to be homed and idle, since the holes are machine positions.',
-      'Click a hole on the map, or jog roughly over one and press <strong>Pick Nearest Hole</strong> to take the grid&rsquo;s exact position for the hole nearest the spindle. It warns when the spindle is more than a third of the spacing away.',
+      'Click a hole on the map, or jog roughly over one and press <strong>Pick Nearest Hole</strong> to take the grid&rsquo;s exact position for the hole nearest the spindle. It warns when the spindle is more than a third of the spacing away. Or type a hole&rsquo;s name (H3: row letter, then column; another grid&rsquo;s as 2:H3) in the box beside it and press Enter, or click the map and just start typing: in Stock mode it puts a pin in that hole (Against Pins) or the stock&rsquo;s corner on it (Corner on X0 Y0).',
       '<p><strong>Measure Holes</strong> (Setup unlocked) fits Setup&rsquo;s spacing, insets and Turn to your real holes. Measure two or more far apart, then <strong>Apply to Setup</strong>.</p>' +
         '<p><strong>Measure with</strong> picks how; only that way&rsquo;s buttons show, and it opens on by eye, so a pin is never sent probing.</p><ul>' +
         '<li><strong>By eye:</strong> a pin, dowel or V-bit in the spindle. Jog it into the hole&rsquo;s mouth until the gap is even all around, press <strong>Centered by Eye</strong>. Nothing moves.</li>' +

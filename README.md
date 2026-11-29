@@ -97,8 +97,9 @@ past which edge they go. It places them with X0 Y0 where **Set** would put it, o
 The bit comes from the program's header when it says (QuickCut, Gears, or a CAM's `D=`; the largest
 when there are several), else Cut Board's Bit Diameter.
 
-**Zero on a hole.** In **Hole** mode, jog roughly near a hole and press **Pick Nearest Hole**, or tap
-it, and hold **Set**: X0 Y0 lands on its center, or a side or corner of the hole (one hole radius
+**Zero on a hole.** In **Hole** mode, jog roughly near a hole and press **Pick Nearest Hole**, tap
+it, or type its name (`H3`, row letter then column) in the box beside it and press Enter (with the map
+clicked, just start typing), and hold **Set**: X0 Y0 lands on its center, or a side or corner of the hole (one hole radius
 out), for a part on a pin, a jig's home hole, or a flip pin.
 
 **New tool, same Z0.** Change to any measured tool and run **Z0 on stock top** (or **Z0 on
