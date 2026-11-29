@@ -568,8 +568,11 @@ direction come from grblHAL's `$130`/`$131` and homing settings
 - **Stock, Corner on X0 Y0:** zero on a corner by touch or probe, press **Use Current X0 Y0**, and pick
   which corner it is. It stays put when X0 Y0 changes. Or tap a favorite hole (★) in Stock mode, or jog
   over a hole and press **Pick Nearest Hole**: the stock's corner goes on that hole's point (the hole's back right takes the stock's front left).
-- **Stock size:** type its width (X) and length (Y), or jog over the far corner and press **Far Corner
-  Is Here** (the dots are drawn at the stock's proportions); its thickness (**Thick**) fills in from **SBT: Measure stock thickness** until you type one.
+- **Stock size:** type its width (X) and length (Y), or jog the bit's center over the far corner and press
+  **Far Corner Is Here**: while you jog, the map draws the stock it would give from the placed corner to the
+  spindle (red on the pins' side) and the button shows the size. With nothing placed yet but X0 Y0 already on
+  one of the stock's corners (Set on a hole in Hole mode, say), it measures from X0 Y0 and takes it as the
+  stock's corner (Corner on X0 Y0). The dots are drawn at the stock's proportions; its thickness (**Thick**) fills in from **SBT: Measure stock thickness** until you type one.
 - **Beside the map**, three parts, top to bottom (under the map on a portrait screen):
   - **The card:** what's picked (a hole, or the stock with its pins, size and thickness), the dots, and
     in words where X0 Y0 goes, with the numbers, and how far Set moves the work offset and from where (a
@@ -779,7 +782,9 @@ size and thickness; the holes come from the grid picked in Setup.
 - **Use Program Size** (Stock mode, beside Far Corner Is Here): the stock's width and
   length become what the program needs, its cuts as wide as the bit plus the Clamp margin on every side, rounded up
   (whole mm, or eighths of an inch). For a part from QuickCut or Gears, centered on X0 Y0, it also picks the stock's
-  center for X0 Y0, so Set puts it there. Handy when you don't know what size of stock a part needs.
+  center for X0 Y0, so Set puts it there; otherwise the program's own X0 Y0 point on the stock. With nothing
+  placed yet but X0 Y0 set, it places the stock round X0 Y0 as it is (Corner on X0 Y0), so Set has nothing to move.
+  Handy when you don't know what size of stock a part needs.
 - **Clear of the loaded program** (on by default): load the part's program in ncSender first, and
   any spoilboard hole where its bit (its edge) would pass within 1 mm of the bolt head or pin is
   left out, the nearest clear hole used instead. Rapids count too: a bolt head is taken to stand

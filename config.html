@@ -281,6 +281,11 @@
   }
   .mw-hole-map:not([data-mode="block"]) .mw-h-block { pointer-events: none; }
   .mw-hole-map .mw-h-stock-off { fill: color-mix(in srgb, var(--mw-danger) 12%, transparent); stroke: var(--mw-danger); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+  .mw-hole-map .mw-h-stock-far { fill: color-mix(in srgb, #8fb3ff 10%, transparent); stroke: #8fb3ff; stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
+  .mw-hole-map .mw-h-stock-far.mw-h-far-bad { fill: color-mix(in srgb, var(--mw-danger) 10%, transparent); stroke: var(--mw-danger); }
+  .mw-hole-map .mw-h-far-label { fill: #8fb3ff; font-size: 12px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: var(--color-surface); stroke-width: 3px; }
+  .mw-hole-map .mw-h-far-label.mw-h-far-bad { fill: var(--mw-danger); }
+  #mw-stock-far .mw-far-size { display: block; font-size: 0.72rem; font-weight: 600; color: #8fb3ff; font-family: 'JetBrains Mono', monospace; }
   .mw-hole-map .mw-h-stock { fill: color-mix(in srgb, var(--color-accent) 10%, transparent); stroke: var(--mw-accent-text); stroke-width: 1.5; pointer-events: none; }
   .mw-hole-map .mw-h-spot.mw-h-fav .mw-h-hole { stroke: var(--mw-warn); stroke-width: 2; }
   .mw-hole-map .mw-h-spot.mw-h-near .mw-h-halo { stroke: var(--mw-accent-text); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0.8; }
@@ -6206,7 +6211,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       stockZMode: $('mw-stock-zmode').value, zFoldOpen: $('mw-zfold').open, zFoldUser: !!holes.zFoldUser,
       stockCorner: $('mw-stock-corner').value, stockZero: holes.stockZero, zeroMode: holes.migrate ? undefined : holes.zeroMode, stockBy: holes.stockBy,
       stockPoint: holes.migrate ? holes.migrate.stockPoint : undefined,
-      stockPins: holes.pins.slice(), stockDotSet: !!holes.stockDotSet, stockAnchor: holes.stockAnchor,
+      stockPins: holes.pins.slice(), stockDotSet: !!holes.stockDotSet, stockAnchor: holes.stockAnchor, stockKeep: holes.stockKeep || null,
       stockTurnDeg: turns.w, stockTurnLongDeg: turns.long, stockTurnShortDeg: turns.short, stockTurnLongAt: turns.longAt, stockTurnShortAt: turns.shortAt,
       cut: cutBody(), surfaceAck: holes.surfaceAck || '', welcomed: !!state.welcomed, cutNavFolded: !!state.cutNavFolded, partProgram: prog.partSaved || null
     }, setupBody());
@@ -6891,6 +6896,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var sm = parseFloat(saved.stockM);
     $('mw-stock-m').value = saved.stockM === '' ? '' : isFinite(sm) && sm >= 0 ? +(sm * conv).toFixed(4) : state.imperial ? 0.4 : 10;
     if (/^(front|back)-(left|right)$/.test(saved.stockCorner || '')) $('mw-stock-corner').value = saved.stockCorner;
+    var kp = saved.stockKeep;
+    holes.stockKeep = kp && isFinite(kp.a) && isFinite(kp.b) ? { a: +kp.a, b: +kp.b } : null;
     setStockZero(saved.stockZero);
     loadCut(saved.cut, conv);
     holes.surfaceAck = saved.surfaceAck || '';
@@ -6904,7 +6911,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     holes.pins = Array.isArray(saved.stockPins) ? saved.stockPins.filter(function(k) { return typeof k === 'string'; }) : [];
     holes.stockDotSet = !!saved.stockDotSet;
     var an = saved.stockAnchor;
-    holes.stockAnchor = an && isFinite(an.x) && isFinite(an.y) ? { x: +an.x, y: +an.y, wcs: String(an.wcs || 'G54'), zMm: isFinite(an.zMm) && an.zMm !== null ? +an.zMm : null, at: typeof an.at === 'string' ? an.at : '' } : null;
+    holes.stockAnchor = an && isFinite(an.x) && isFinite(an.y) ? { x: +an.x, y: +an.y, wcs: String(an.wcs || 'G54'), zMm: isFinite(an.zMm) && an.zMm !== null ? +an.zMm : null, at: typeof an.at === 'string' ? an.at : '', how: typeof an.how === 'string' ? an.how : '' } : null;
     holes.migrate = null;
     if (saved.zeroMode == null && saved.stockOn) { holes.zeroMode = 'stock'; holes.migrate = { stockPoint: saved.stockPoint, stockCorner: saved.stockCorner, holeOrigin: saved.holeOrigin }; }
     holes.profiles = Array.isArray(saved.holeProfiles) ? saved.holeProfiles.filter(function(x) { return x && typeof x.name === 'string' && x.name.trim(); }) : [];
@@ -7325,11 +7332,16 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // Stock mode's X0 Y0 on the stock: the pinned corner needs no size.
   function stockTarget(s) {
     if (!s || s.problem || !s.corner) return null;
+    if (holes.stockZero === 'program' && holes.stockKeep && s.box) {
+      var fl = boxPoint(s.box, 'front-left'), ex = s.box.ex, k = holes.stockKeep;
+      return { x: fl.x + k.a * ex.x - k.b * ex.y, y: fl.y + k.a * ex.y + k.b * ex.x };
+    }
     if (s.box) return boxPoint(s.box, holes.stockZero);
     return holes.stockZero === s.cornerName ? { x: s.corner.x, y: s.corner.y } : null;
   }
   function setZeroMode(m) {
     holes.zeroMode = m === 'stock' ? 'stock' : 'hole';
+    holes.farRef = spindleXY();
     if (holes.zeroMode === 'stock') $('mw-stock-on').checked = true;
     disarmGoto();
     holes.nearMm = null;
@@ -7493,27 +7505,65 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       btn.disabled = false;
     }
   }
-  // Width and length from the spindle over the stock's far corner, from
-  // the placed corner (against the pins, or on X0 Y0 as taken).
+  // Where Far Corner Is Here would measure the stock from, and what it
+  // would give with the spindle where it is: from the placed corner
+  // (against the pins, or on X0 Y0 as taken), or, with nothing placed, from
+  // the work offset's X0 Y0 as it is now (set on the stock's corner in Hole
+  // mode, say), which it then takes as the stock's corner. Along the
+  // stock's own Width X and Length Y edges (at an angle too).
+  function farMeasure() {
+    var ms = state.machine || {}, here = ms.homed ? xyOf(ms.MPos) : null;
+    if (!here) return { err: 'home' };
+    var sp = stockPlacement(), from = null, ex = { x: 1, y: 0 }, zero = false;
+    if (sp && sp.corner) { from = sp.corner; if (sp.tilt) ex = sp.tilt.ex; }
+    else if (holes.stockBy === 'zero' || !holes.pins.length) {
+      var z = xyOf(ms[(WCS_NAMES[holeWcs()] || '').toLowerCase()]);
+      if (z && state.travel && holeInTravel(z, 0, state.travel)) { from = z; zero = true; }
+    }
+    if (!from) return { err: 'place' };
+    var vx = here.x - from.x, vy = here.y - from.y, dx = vx * ex.x + vy * ex.y, dy = -vx * ex.y + vy * ex.x;
+    var m = { from: from, ex: ex, dx: dx, dy: dy, zero: zero, here: here, corner: (dy > 0 ? 'front' : 'back') + '-' + (dx > 0 ? 'left' : 'right') };
+    if (Math.abs(dx) < 1 || Math.abs(dy) < 1) m.err = 'near';
+    else if (holes.stockBy === 'pins' && !zero && m.corner !== sp.cornerName) m.err = 'side';
+    return m;
+  }
+  // While jogging in Stock mode: what Far Corner Is Here would give, once
+  // the spindle has moved since Stock mode opened or the last press (a
+  // parked spindle draws nothing). null when there's nothing to show.
+  function farPreview() {
+    if (holes.zeroMode !== 'stock') return null;
+    var m = farMeasure();
+    if (m.err === 'home' || m.err === 'place' || m.err === 'near') return null;
+    if (!holes.farRef) holes.farRef = m.here;
+    if (Math.hypot(m.here.x - holes.farRef.x, m.here.y - holes.farRef.y) < 1) return null;
+    var sz = stockSize();
+    if (sz && Math.abs(Math.abs(m.dx) - sz.w) < 0.05 && Math.abs(Math.abs(m.dy) - sz.l) < 0.05) return null;
+    return m;
+  }
+  // Width and length from the spindle over the stock's far corner.
   function stockFromSpindle() {
-    var status = $('mw-hole-status'), ms = state.machine || {}, here = ms.homed ? xyOf(ms.MPos) : null;
+    var status = $('mw-hole-status'), m = farMeasure();
     var bad = function(text) { status.setAttribute('data-state', 'bad'); status.textContent = text; };
-    if (!here) return bad('Home the machine first: the stock size comes from the spindle’s machine position.');
-    var sp = stockPlacement();
-    if (!sp || !sp.corner) return bad(holes.stockBy === 'pins' ? 'Place the stock against its pins first (tap the holes they’re in): the size is measured from that corner.' : 'Zero on the stock’s corner and press Use Current X0 Y0 first.');
-    // Along the stock's own Width X and Length Y edges (at an angle too).
-    var ex = sp.tilt ? sp.tilt.ex : { x: 1, y: 0 }, vx = here.x - sp.corner.x, vy = here.y - sp.corner.y;
-    var dx = vx * ex.x + vy * ex.y, dy = -vx * ex.y + vy * ex.x;
-    if (Math.abs(dx) < 1 || Math.abs(dy) < 1) return bad('Jog the bit over the stock’s opposite corner first, then press Far Corner Is Here.');
-    var corner = (dy > 0 ? 'front' : 'back') + '-' + (dx > 0 ? 'left' : 'right');
-    if (holes.stockBy === 'pins' && corner !== sp.cornerName) return bad('The spindle is on the pins’ side of the stock’s corner: jog over its far corner.');
-    if (holes.stockBy === 'zero') { $('mw-stock-corner').value = corner; if (!holes.stockDotSet) setStockZero(corner); }
+    if (m.err === 'home') return bad('Home the machine first: the stock size comes from the spindle\u2019s machine position.');
+    if (m.err === 'place') return bad(holes.stockBy === 'pins' ? 'Place the stock against its pins first (tap the holes they\u2019re in), or set X0 Y0 on one of its corners: the size is measured from that corner.' : 'Set X0 Y0 on one of the stock\u2019s corners first (Hole mode\u2019s Set, or the Probe dialog): the size is measured from it.');
+    if (m.err === 'near') return bad('Jog the bit over the stock\u2019s opposite corner first, then press Far Corner Is Here.');
+    if (m.err === 'side') return bad('The spindle is on the pins\u2019 side of the stock\u2019s corner: jog over its far corner.');
+    var wcs = WCS_NAMES[holeWcs()];
+    if (m.zero) {
+      // Nothing placed: X0 Y0 as it is now is the stock's corner, and X0 Y0 stays on it.
+      setStockBy('zero');
+      holes.stockAnchor = { x: m.from.x, y: m.from.y, wcs: wcs };
+      holes.stockDotSet = false;
+    }
+    if (holes.stockBy === 'zero') { $('mw-stock-corner').value = m.corner; if (!holes.stockDotSet) setStockZero(m.corner); }
     var k = state.imperial ? MM_PER_INCH : 1, d = state.imperial ? 4 : 3;
-    $('mw-stock-w').value = +(Math.abs(dx) / k).toFixed(d);
-    $('mw-stock-l').value = +(Math.abs(dy) / k).toFixed(d);
+    $('mw-stock-w').value = +(Math.abs(m.dx) / k).toFixed(d);
+    $('mw-stock-l').value = +(Math.abs(m.dy) / k).toFixed(d);
     ['mw-stock-w', 'mw-stock-l'].forEach(function(id) { flagField($(id), false); });
+    holes.farRef = m.here;
     status.setAttribute('data-state', 'ok');
-    status.textContent = 'Stock size from the spindle: ' + shown(Math.abs(dx)) + ' × ' + shown(Math.abs(dy)) + ' ' + unitName() + ', from its ' + stockPointName(corner) + '.';
+    status.textContent = 'Stock size from the spindle: ' + shown(Math.abs(m.dx)) + ' \u00d7 ' + shown(Math.abs(m.dy)) + ' ' + unitName() +
+      (m.zero ? ', from ' + wcs + ' X0 Y0, now the stock\u2019s ' + stockPointName(m.corner) + ' (Corner on X0 Y0).' : ', from its ' + stockPointName(m.corner) + '.');
   }
   // Use Program Size: the stock the loaded program needs, its cuts (as wide
   // as the bit) and the clamp margin on every side, rounded up (to a whole
@@ -7535,11 +7585,24 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     // Its X0 Y0 from the stock's front left corner, the cuts centered on it.
     var x0 = (w - (b.maxX - b.minX)) / 2 - b.minX, y0 = (l - (b.maxY - b.minY)) / 2 - b.minY, u = ' ' + unitName();
     var mid = Math.abs(x0 - w / 2) < 0.05 * w && Math.abs(y0 - l / 2) < 0.05 * l;
+    // Nothing placed and X0 Y0 set (on the bed): the stock goes round X0 Y0
+    // as it is now, the program's X0 Y0 on it, so Set has nothing to move.
+    var ms = state.machine || {}, wcs = WCS_NAMES[holeWcs()], z = xyOf(ms[(wcs || '').toLowerCase()]), placedAt = null;
+    var onBed = z && state.travel && holeInTravel(z, 0, state.travel);
+    if (!(sp && sp.corner) && !dg && onBed && (holes.stockBy === 'zero' || !holes.pins.length)) {
+      setStockBy('zero');
+      var ax = mid ? w / 2 : x0, ay = mid ? l / 2 : y0;
+      holes.stockAnchor = { x: z.x - ax, y: z.y - ay, wcs: wcs, how: shown(ax) + u + ' left of and ' + shown(ay) + u + ' in front of ' + wcs + ' X0 Y0 as it was when the stock was placed' };
+      $('mw-stock-corner').value = 'front-left';
+      placedAt = wcs;
+    }
     if (mid) { setStockZero('center'); holes.stockDotSet = true; }
+    else { holes.stockKeep = { a: x0, b: y0 }; setStockZero('program'); holes.stockDotSet = true; }
     status.setAttribute('data-state', 'ok');
     status.textContent = 'Stock for ' + programName(p) + ': ' + shown(w) + ' \u00d7 ' + shown(l) + u + ', its cuts ' + shown(b.maxX - b.minX + 2 * r) + ' \u00d7 ' + shown(b.maxY - b.minY + 2 * r) + u +
       ' with the ' + shown(pl.bitMm) + u + ' bit, ' + (margin > 0 ? 'and the ' + shown(margin) + u + ' clamp margin all around' : 'with no clamp margin') + ', rounded up. ' +
-      (mid ? 'Its X0 Y0 is in the middle, so the stock\u2019s center is picked for X0 Y0 (press Set).' : 'Its X0 Y0 is ' + shown(x0) + u + ' from the stock\u2019s left edge and ' + shown(y0) + u + ' from its front, the cuts centered.') +
+      (placedAt ? 'Placed round ' + placedAt + ' X0 Y0 as it is (Corner on X0 Y0), so X0 Y0 stays where it is. ' : '') +
+      (mid ? 'Its X0 Y0 is in the middle, so the stock\u2019s center is picked for X0 Y0' + (placedAt ? '.' : ' (press Set).') : 'Its X0 Y0 is ' + shown(x0) + u + ' from the stock\u2019s left edge and ' + shown(y0) + u + ' from its front, the cuts centered' + (placedAt ? '.' : ': that\u2019s where Set puts X0 Y0.')) +
       (p.cuts.minZ < 0 ? ' It cuts down to Z' + shown(p.cuts.minZ) + ': as deep as the stock is thick, or a little deeper for a cut right through.' : '');
   }
 
@@ -7597,14 +7660,14 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // back edge...
   function stockPointName(name) {
     var n = String(name || 'center');
-    return n === 'center' ? 'center' : /-center$/.test(n) ? n.replace('-center', '') + ' edge' : n.replace('-', ' ') + ' corner';
+    return n === 'program' ? 'point for the program\u2019s X0 Y0' : n === 'center' ? 'center' : /-center$/.test(n) ? n.replace('-center', '') + ' edge' : n.replace('-', ' ') + ' corner';
   }
   // A target's short name for the buttons: B4, B4 · back right, Stock
   // Front Left, Stock Back Edge, Stock Center.
   function targetShort(t) {
     if (t.stock) {
       var n = String(holes.stockZero || 'center'), cap = function(w) { return w.charAt(0).toUpperCase() + w.slice(1); };
-      return 'Stock ' + (n === 'center' ? 'Center' : /-center$/.test(n) ? cap(n.replace('-center', '')) + ' Edge' : n.split('-').map(cap).join(' '));
+      return 'Stock ' + (n === 'program' ? 'Program X0 Y0' : n === 'center' ? 'Center' : /-center$/.test(n) ? cap(n.replace('-center', '')) + ' Edge' : n.split('-').map(cap).join(' '));
     }
     return holeLabel(t.p) + (holes.origin && holes.origin !== 'center' ? ' \u00b7 ' + ORIGIN_NOTES[holes.origin] : '');
   }
@@ -7642,7 +7705,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     } else if (sp.by === 'pins') {
       var f = sp.fit, pinsD = f.rpRow === f.rpCol ? shown(2 * f.rpRow) + u : shown(2 * f.rpCol) + ' and ' + shown(2 * f.rpRow) + u;
       how = moveWords(sp.corner.x - f.H.x, sp.corner.y - f.H.y) + ' from where ' + lineName(f.colPins[0], 'col') + ' and ' + lineName(f.rowPins[0], 'row') + ' cross (pins Ø ' + pinsD + ')';
-    } else how = holes.stockAnchor.at ? 'on ' + holes.stockAnchor.at : 'where ' + holes.stockAnchor.wcs + ' X0 Y0 was when the stock was placed';
+    } else how = holes.stockAnchor.how || (holes.stockAnchor.at ? 'on ' + holes.stockAnchor.at : 'where ' + holes.stockAnchor.wcs + ' X0 Y0 was when the stock was placed');
     return at ? 'X0 Y0 → the stock’s ' + stockPointName(sp.cornerName) + ', ' + how + '.'
       : 'X0 Y0 → the stock’s ' + stockPointName(holes.stockZero) + ', from its ' + stockPointName(sp.cornerName) + size + '. That corner is ' + how + '.';
   }
@@ -7688,7 +7751,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     return hit ? { text: text + ' ' + shown(hit[0]) + ' ' + unitName() + ' is exactly ' + hit[1] + ': if X0 Y0 is already where you want it, don’t Set.', warn: true, dx: dx, dy: dy } : { text: text, dx: dx, dy: dy };
   }
   function setStockZero(name) {
-    holes.stockZero = HOLE_ORIGINS.indexOf(name) >= 0 ? name : 'center';
+    holes.stockZero = HOLE_ORIGINS.indexOf(name) >= 0 || (name === 'program' && holes.stockKeep) ? name : 'center';
     ROOT.querySelectorAll('#mw-stock-dots .mw-dot').forEach(function(d) {
       d.setAttribute('aria-pressed', d.getAttribute('data-origin') === holes.stockZero ? 'true' : 'false');
     });
@@ -8992,6 +9055,22 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       var sx0 = Math.max(stock.minX, minX), sx1 = Math.min(stock.maxX, minX + t.xMm), sy0 = Math.max(stock.minY, minY), sy1 = Math.min(stock.maxY, minY + t.yMm);
       if (sx1 > sx0 && sy1 > sy0) add('rect', { class: 'mw-h-stock', x: X(sx0), y: Y(sy1), width: ((sx1 - sx0) * sc).toFixed(1), height: ((sy1 - sy0) * sc).toFixed(1) });
     }
+    // Far Corner Is Here's preview: the stock from its corner to the spindle, dashed (red on the pins' side).
+    var fp = farPreview();
+    if (fp) {
+      var fy = { x: -fp.ex.y, y: fp.ex.x }, fq = [[0, 0], [1, 0], [1, 1], [0, 1]].map(function(c) {
+        return { x: fp.from.x + c[0] * fp.dx * fp.ex.x + c[1] * fp.dy * fy.x, y: fp.from.y + c[0] * fp.dx * fp.ex.y + c[1] * fp.dy * fy.y };
+      });
+      add('g', { 'clip-path': 'url(#' + clipId + ')' }).appendChild((function() {
+        var pg = document.createElementNS(ns, 'polygon');
+        pg.setAttribute('class', 'mw-h-stock-far' + (fp.err ? ' mw-h-far-bad' : ''));
+        pg.setAttribute('points', fq.map(function(q) { return X(q.x) + ',' + Y(q.y); }).join(' '));
+        return pg;
+      })());
+      var fxs = +X(fp.here.x), fys = +Y(fp.here.y), fright = fxs > w - 140;
+      add('text', { class: 'mw-h-far-label' + (fp.err ? ' mw-h-far-bad' : ''), x: (fright ? fxs - 12 : fxs + 12).toFixed(1), y: (fys + (fys < padT + 20 ? 18 : -10)).toFixed(1), 'text-anchor': fright ? 'end' : 'start' },
+        fp.err ? 'Pins\u2019 side: jog past the stock' : shown(Math.abs(fp.dx)) + ' \u00d7 ' + shown(Math.abs(fp.dy)) + ' ' + unitName());
+    }
     // The loaded program's cuts, the bit's width, where X0 Y0 is now.
     var fit = renderProgramFit();
     if (fit && fit.ghost && holes.zeroMode === 'stock') {
@@ -9227,6 +9306,11 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var note = $('mw-stock-note'), msg = '';
     var pinList = function(list) { return list.map(holeName).join(', '); };
     if (!sp) msg = holes.stockBy === 'pins' ? PIN_PROBLEMS.few : PIN_PROBLEMS.anchor;
+    // Nothing placed, but X0 Y0 set (on a corner, say, from Hole mode): it can be the stock's corner.
+    if ((!sp || (!sp.corner && (holes.stockBy === 'zero' || !holes.pins.length))) && farMeasure().zero) {
+      msg = (holes.stockBy === 'pins' ? PIN_PROBLEMS.few + ' Or, with ' : 'With ') + WCS_NAMES[holeWcs()] + ' X0 Y0 already on a corner of the stock: jog over its opposite corner and press Far Corner Is Here (the map shows the size as you jog)' +
+        ($('mw-stock-fit').hidden ? '.' : ', or press Use Program Size to put the stock round X0 Y0 as it is.');
+    }
     else if (sp.problem === 'under') msg = holeName(sp.problemPin) + ' is under the stock: a wrong tap, or the size is too big.';
     else if (sp.problem === 'few' && sp.pins.length === 1) msg = 'One pin so far: tap the other two (two along one edge, one along the other, at any angle).';
     else if (sp.problem === 'few' && sp.pins.length === 2) msg = 'Two pins so far: tap the third (two along one edge, one along the other, at any angle).';
@@ -9239,13 +9323,15 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         (minTurn ? ' Its ' + shown(reach) + uu + ' length fits only turned at least ' + Math.ceil(minTurn) + '\u00b0 from ' + (longer === 'Y' ? 'X' : 'Y') + ': put the two pins of its long edge on a line running more along ' + longer + '.' : ' Move a pin, or check the size.');
     }
     else if (sp.problem) msg = PIN_PROBLEMS[sp.problem] || '';
-    else if (sp.by === 'zero') msg = 'Its ' + stockPointName(sp.cornerName) + ' is ' + (holes.stockAnchor.at ? 'on ' + holes.stockAnchor.at : 'where ' + holes.stockAnchor.wcs + ' X0 Y0 was when the stock was placed') + ' (machine X ' + shown(sp.corner.x) + ', Y ' + shown(sp.corner.y) + ' ' + unitName() + '); it stays put when X0 Y0 changes.';
+    else if (sp.by === 'zero') msg = 'Its ' + stockPointName(sp.cornerName) + ' is ' + (holes.stockAnchor.how || (holes.stockAnchor.at ? 'on ' + holes.stockAnchor.at : 'where ' + holes.stockAnchor.wcs + ' X0 Y0 was when the stock was placed')) + ' (machine X ' + shown(sp.corner.x) + ', Y ' + shown(sp.corner.y) + ' ' + unitName() + '); it stays put when X0 Y0 changes.';
     else if (sp.tilt) msg = 'Along ' + pinList(sp.tilt.pair) + ' on one edge and ' + holeName(sp.tilt.lone) + ' on the other; its ' + stockPointName(sp.cornerName) + ' is at the pins.';
     else msg = 'Against ' + pinList(sp.fit.rowPins.concat(sp.fit.colPins)) + '; the stock is ' + sp.fit.side.replace('-', ' ') + ' of them.';
     if (sp && sp.notes.length) msg += ' ' + sp.notes.join(' ');
     note.textContent = msg;
     note.classList.toggle('mw-warn-text', !!(sp && (sp.problem || sp.pinUnset)) || (!sp && stockMode && holes.stockBy === 'zero'));
     $('mw-stock-far').hidden = false;
+    var fpv = farPreview();
+    $('mw-stock-far').innerHTML = 'Far Corner Is Here' + (fpv && !fpv.err ? '<span class="mw-far-size">' + shown(Math.abs(fpv.dx)) + ' \u00d7 ' + shown(Math.abs(fpv.dy)) + ' ' + unitName() + '</span>' : '');
     // The stock's turn, beside its size, when it isn't square to the machine.
     var tiltEl = $('mw-stock-tilt'), dg = sp && !sp.problem && sp.tilt ? sp.tilt.deg : 0;
     tiltEl.hidden = !(Math.abs(dg) >= 0.005);
@@ -12123,7 +12209,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       '<p><strong>Stock</strong> mode places the stock, two ways:</p><ul>' +
         '<li><strong>Against Pins:</strong> push it against three pins in dog holes, two along one edge and one along the other, and tap those holes, or jog over each and press <strong>Pick Nearest Hole</strong>. Each edge is a pin radius off its pins (Setup&rsquo;s <strong>Pin &Oslash;</strong>; blank is the hole&rsquo;s), so the corner is exact, on a turned grid too. Pins in one row and one column hold it square; any other three hold it <strong>at an angle</strong>, to fit longer stock across the bed: the card shows its long and short sides&rsquo; angles from X (it lies whichever way round fits the pins, inside the travel first). X0 Y0 doesn&rsquo;t turn the toolpaths, so in your CAM keep X and Y square to the machine and turn the part about X0 Y0 by the card&rsquo;s turn for the side its X runs along, with the part&rsquo;s origin at the point it names (from the X0 Y0 dot you picked), so the part lands on the stock (QuickCut&rsquo;s Stock button by Pattern Angle offers both). Stock Holes and Into the stock on top need square stock. A pin at the corner itself touches nothing and is ignored; a pin under the stock (a wrong tap, or the size too big) is refused.</li>' +
         '<li><strong>Corner on X0 Y0:</strong> zero on a corner by touch or probe, then <strong>Use Current X0 Y0</strong>, and pick which corner it is. Or jog over a hole and press <strong>Pick Nearest Hole</strong> (or tap a favorite): the stock&rsquo;s corner goes on that hole&rsquo;s point.</li>' +
-        '<li><strong>Size:</strong> type its width (X) and length (Y), or jog over the far corner and press <strong>Far Corner Is Here</strong>. The pinned corner needs no size; every other point does, and the card says so. The dots are drawn at the stock&rsquo;s proportions.</li>' +
+        '<li><strong>Size:</strong> type its width (X) and length (Y), or jog the bit&rsquo;s center over the far corner and press <strong>Far Corner Is Here</strong> (the map draws the stock it would give as you jog). With nothing placed but X0 Y0 already on a corner of the stock, it measures from X0 Y0; <strong>Use Program Size</strong> then puts the stock round X0 Y0 as it is. The pinned corner needs no size; every other point does, and the card says so. The dots are drawn at the stock&rsquo;s proportions.</li>' +
         '<li><strong>Thick</strong> (for Z0 on its top) fills in from SBT: Measure stock thickness until you type one. Or press <strong>Follow Z0</strong> under it if you probe Z0 on the stock&rsquo;s top: Thick follows the Z0 of the work offset Set changes, as its height above the recorded spoilboard (when it&rsquo;s more than 1 mm above it), and the stored thickness otherwise; the line beside it says which. It&rsquo;s off each time Spoilboard Toolbox opens, and programs that cut through the stock wait for <strong>Store for Macros</strong> to confirm the thickness. <strong>Only for stock lying on the spoilboard:</strong> with Z0 on a vise jaw, a fixture or a riser, Thick would be that height, so turn Follow Z0 off and type it. Typing Thick doesn&rsquo;t change the thickness the Z0 macros use: when they differ, <strong>Store for Macros</strong> appears beside Follow Z0 and stores it for SBT: Z0 on stock top.</li></ul>' +
         '<p>It stays where it is when you close and reopen the plugin, and Stock Holes and Cut Board&rsquo;s Into the stock on top option use it. The keyboard macros always use a hole.</p>',
       '<strong>Zoom</strong> for a big bed, with the buttons above the map: <strong>+</strong> zooms in on the spindle, the mouse wheel on the spot under it, or pinch; drag the zoomed map to look around, and <strong>Fit</strong> shows the whole travel. <strong>Follow</strong> keeps the spindle in the middle while you jog. Pick Nearest Hole and favorites bring the hole they pick into view.',
