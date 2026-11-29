@@ -261,7 +261,6 @@
   .mw-hole-map .mw-h-pin { fill: var(--mw-accent-text); stroke: var(--color-surface); stroke-width: 1.5; pointer-events: none; }
   .mw-hole-map .mw-h-stock-alt { fill: color-mix(in srgb, var(--color-accent) 6%, transparent); stroke: var(--mw-accent-text); stroke-width: 1; stroke-dasharray: 5 4; pointer-events: none; }
   .mw-hole-map .mw-h-alt-label { fill: var(--mw-accent-text); font-size: 11px; font-weight: 700; pointer-events: none; }
-  #mw-stock-tauto[aria-pressed="true"] { border-color: var(--mw-accent) !important; color: var(--mw-accent) !important; }
   .mw-btn.mw-btn-quiet[aria-pressed="true"] { background: color-mix(in srgb, var(--color-accent) 32%, transparent) !important; border-color: var(--color-accent) !important; }
   .mw-fav-chip { cursor: pointer; font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text-primary); }
   .mw-fav-chip:hover, .mw-fav-chip:focus-visible { border-color: var(--mw-warn); outline: none; }
@@ -718,10 +717,18 @@
   .mw-sfield { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 0.75rem; color: var(--color-text-secondary); }
   .mw-sfield .mw-input { width: 100% !important; min-width: 0 !important; min-height: 40px !important; padding: 4px 8px !important; }
   .mw-stock-tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  /* A sliding on / off switch (a checkbox underneath), 44 px tall to tap. */
+  .mw-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; cursor: pointer; font-size: 0.875rem; font-weight: 600; color: var(--color-text-primary); user-select: none; }
+  .mw-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+  .mw-switch-track { position: relative; flex: none; width: 40px; height: 22px; border-radius: 999px; background: color-mix(in srgb, var(--color-text-secondary) 40%, transparent); transition: background 0.15s; }
+  .mw-switch-knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+  .mw-switch input:checked + .mw-switch-track { background: var(--color-accent); }
+  .mw-switch input:checked + .mw-switch-track .mw-switch-knob { transform: translateX(18px); }
+  .mw-switch input:focus-visible + .mw-switch-track { outline: 2px solid var(--mw-accent-text); outline-offset: 2px; }
+  .mw-switch input:disabled + .mw-switch-track { opacity: 0.5; }
   .mw-stock-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
   .mw-stock-tools .mw-btn, .mw-stock-tbar .mw-btn { min-height: 40px !important; padding: 4px 8px !important; white-space: normal; line-height: 1.15; min-width: 0 !important; }
   .mw-stock-tools [hidden], .mw-stock-tbar [hidden] { display: none !important; }
-  #mw-stock-tauto[aria-pressed="true"] { border-color: var(--mw-accent) !important; color: var(--mw-accent) !important; }
   .mw-stock-prog[hidden] { display: none; }
   .mw-stock-prog summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px;
     font-size: 0.85rem; font-weight: 600; background: color-mix(in srgb, var(--color-text-secondary) 16%, transparent); color: var(--color-text-primary); }
@@ -893,7 +900,7 @@
                 <label class="mw-sfield"><span>Thick</span><input class="mw-input" type="text" autocomplete="off" spellcheck="false" data-unit="length" id="mw-stock-t" aria-label="Stock thickness, along Z" title="The stock's thickness, for Set Z0 on the stock top. Not needed for X0 Y0."></label>
               </div>
               <div class="mw-stock-tilt" id="mw-stock-tilt" hidden title="The pins hold the stock at an angle. X0 Y0 doesn't turn the toolpaths: in your CAM, keep X and Y square to the machine and turn the part about X0 Y0, counterclockwise from machine X, by the line for the side its X runs along, with the part's origin (X0 Y0) at the point it names, so the part lands on the stock. QuickCut's Stock button by Pattern Angle offers both."></div>
-              <div class="mw-stock-tbar"><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-tauto" aria-pressed="false" title="Follow Z0: Thick follows the active work offset's Z0, as its height above the recorded spoilboard, whenever Z0 is more than 1 mm above it (probed on the stock's top, say); with Z0 on the spoilboard, the stored thickness. Only for stock lying on the spoilboard: with Z0 on a vise jaw, a fixture or a riser, Thick would be that height. Turn it off and type it then.">Follow Z0</button><button type="button" class="mw-btn mw-btn-small" id="mw-stock-tstore" hidden title="Thick differs from the stock thickness the Z0 macros use (stored in the controller): store it there, so SBT: Z0 on stock top puts Z0 this far above the spoilboard.">Store for Macros</button><span class="mw-hint mw-warn-text" id="mw-stock-tnote" hidden></span></div>
+              <div class="mw-stock-tbar"><label class="mw-switch" title="Follow Z0: Thick follows the active work offset's Z0, as its height above the recorded spoilboard, whenever Z0 is more than 1 mm above it (probed on the stock's top, say); with Z0 on the spoilboard, the stored thickness. Only for stock lying on the spoilboard: with Z0 on a vise jaw, a fixture or a riser, Thick would be that height. Turn it off and type it then."><input type="checkbox" id="mw-stock-tauto" role="switch"><span class="mw-switch-track" aria-hidden="true"><span class="mw-switch-knob"></span></span><span>Follow Z0</span></label><button type="button" class="mw-btn mw-btn-small" id="mw-stock-tstore" hidden title="Thick differs from the stock thickness the Z0 macros use (stored in the controller): store it there, so SBT: Z0 on stock top puts Z0 this far above the spoilboard.">Store for Macros</button><span class="mw-hint mw-warn-text" id="mw-stock-tnote" hidden></span></div>
               <div class="mw-stock-tools"><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-fit" hidden title="Make the stock's width and length the loaded program's cuts, the bit's width and the clamp margin on every side, rounded up: the stock to cut a QuickCut or Gears part from.">Use Program Size</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-far" title="Measure the stock without a tape: jog the bit over the stock's opposite corner (a pointed bit lines up best) and press this. Width and length become the distance from the placed corner to the spindle.">Far Corner Is Here</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet mw-by-zero" id="mw-stock-anchor" title="Take the work offset's X0 Y0 as it is now as the stock's corner (zero on the corner first). Setting X0 Y0 elsewhere on the stock afterwards doesn't move the stock.">Use Current X0 Y0</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-clear" title="Forget the stock's pins and corner, to place it again.">Clear Pins</button></div>
               <div class="mw-dots-wrap"><span class="mw-dots-cap">Tap where X0 Y0 goes on the stock</span><span class="mw-hole-origin mw-stock-dots" id="mw-stock-dots" role="group" aria-label="Where X0 Y0 goes on the stock"><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="back-left" title="X0 Y0 on the stock’s back left corner"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="back-center" title="X0 Y0 on the stock’s back edge middle"></span><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="back-right" title="X0 Y0 on the stock’s back right corner"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="left-center" title="X0 Y0 on the stock’s left edge middle"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="center" title="X0 Y0 on the stock’s center"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="right-center" title="X0 Y0 on the stock’s right edge middle"></span><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="front-left" title="X0 Y0 on the stock’s front left corner"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="front-center" title="X0 Y0 on the stock’s front edge middle"></span><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="front-right" title="X0 Y0 on the stock’s front right corner"></span></span></div>
               <details class="mw-stock-prog" id="mw-stock-prog" hidden>
@@ -7065,7 +7072,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-stock-far').addEventListener('click', function() { readMachineState().then(function() { stockFromSpindle(); stockSync(); }); });
     $('mw-stock-fit').addEventListener('click', function() { stockFromProgram(); stockSync(); });
     $('mw-stock-t').addEventListener('input', function() { holes.thickFrom = 'typed'; showTStore(); });
-    $('mw-stock-tauto').addEventListener('click', function() { setThickAuto(!holes.thickAuto); stockSync(); saveSettings(); });
+    $('mw-stock-tauto').addEventListener('change', function() { setThickAuto($('mw-stock-tauto').checked); stockSync(); saveSettings(); });
     ['mw-stock-corner', 'mw-stock-zmode'].forEach(function(id) { $(id).addEventListener('change', stockSync); });
     ROOT.querySelectorAll('.mw-zon .mw-seg').forEach(function(b) {
       b.addEventListener('click', function() { $('mw-stock-zmode').value = b.getAttribute('data-zon'); stockSync(); });
@@ -7399,7 +7406,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // the controller.
   function setThickAuto(on, loading) {
     holes.thickAuto = !!on;
-    $('mw-stock-tauto').setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('mw-stock-tauto').checked = !!on;
     $('mw-stock-t').readOnly = !!on;
     if (on && !loading) autoThick(); else if (!on && holes.thickFrom === 'z0') holes.thickFrom = 'typed';
   }
