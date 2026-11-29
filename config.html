@@ -905,7 +905,7 @@
               </div>
               <div class="mw-stock-tilt" id="mw-stock-tilt" hidden title="The pins hold the stock at an angle. X0 Y0 doesn't turn the toolpaths: in your CAM, keep X and Y square to the machine and turn the part about X0 Y0, counterclockwise from machine X, by the line for the side its X runs along, with the part's origin (X0 Y0) at the point it names, so the part lands on the stock. QuickCut's Stock button by Pattern Angle offers both."></div>
               <div class="mw-stock-tbar"><label class="mw-switch" title="Follow Z0: Thick follows the active work offset's Z0, as its height above the recorded spoilboard, whenever Z0 is more than 1 mm above it (probed on the stock's top, say); with Z0 on the spoilboard, the stored thickness. Only for stock lying on the spoilboard: with Z0 on a vise jaw, a fixture or a riser, Thick would be that height. Turn it off and type it then."><input type="checkbox" id="mw-stock-tauto" role="switch"><span class="mw-switch-track" aria-hidden="true"><span class="mw-switch-knob"></span></span><span>Follow Z0</span></label><button type="button" class="mw-btn mw-btn-small" id="mw-stock-tstore" hidden title="Thick differs from the stock thickness the Z0 macros use (stored in the controller): store it there, so SBT: Z0 on stock top puts Z0 this far above the spoilboard.">Store for Macros</button><span class="mw-hint mw-warn-text" id="mw-stock-tnote" hidden></span></div>
-              <div class="mw-stock-tools"><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-fit" hidden title="Make the stock's width and length the loaded program's cuts, the bit's width and the clamp margin on every side, rounded up: the stock to cut a QuickCut or Gears part from.">Use Program Size</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-far" title="Measure the stock without a tape: jog the bit over the stock's opposite corner (a pointed bit lines up best) and press this. Width and length become the distance from the placed corner to the spindle.">Far Corner Is Here</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet mw-by-zero" id="mw-stock-anchor" title="Take the work offset's X0 Y0 as it is now as the stock's corner (zero on the corner first). Setting X0 Y0 elsewhere on the stock afterwards doesn't move the stock.">Use Current X0 Y0</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-clear" title="Forget the stock's pins and corner, to place it again.">Clear Pins</button></div>
+              <div class="mw-stock-tools"><button type="button" class="mw-btn mw-btn-small" id="mw-stock-usez" hidden title="Nothing is placed yet: take the work offset's X0 Y0, as it is now, as a corner of the stock (Corner on X0 Y0). The map shows where the stock would go, dashed. Which corner follows the spindle: jogged toward the stock's far corner, the stock lies that way; else the corner picked in Corner on X0 Y0.">Corner on X0 Y0</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-fit" hidden title="Make the stock's width and length the loaded program's cuts, the bit's width and the clamp margin on every side, rounded up: the stock to cut a QuickCut or Gears part from.">Use Program Size</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-far" title="Measure the stock without a tape: jog the bit over the stock's opposite corner (a pointed bit lines up best) and press this. Width and length become the distance from the placed corner to the spindle.">Far Corner Is Here</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet mw-by-zero" id="mw-stock-anchor" title="Take the work offset's X0 Y0 as it is now as the stock's corner (zero on the corner first). Setting X0 Y0 elsewhere on the stock afterwards doesn't move the stock.">Use Current X0 Y0</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-stock-clear" title="Forget the stock's pins and corner, to place it again.">Clear Pins</button></div>
               <div class="mw-dots-wrap"><span class="mw-dots-cap">Tap where X0 Y0 goes on the stock</span><span class="mw-hole-origin mw-stock-dots" id="mw-stock-dots" role="group" aria-label="Where X0 Y0 goes on the stock"><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="back-left" title="X0 Y0 on the stock’s back left corner"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="back-center" title="X0 Y0 on the stock’s back edge middle"></span><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="back-right" title="X0 Y0 on the stock’s back right corner"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="left-center" title="X0 Y0 on the stock’s left edge middle"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="center" title="X0 Y0 on the stock’s center"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="right-center" title="X0 Y0 on the stock’s right edge middle"></span><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="front-left" title="X0 Y0 on the stock’s front left corner"></span><span class="mw-dot mw-edge" role="button" tabindex="0" data-origin="front-center" title="X0 Y0 on the stock’s front edge middle"></span><span class="mw-dot mw-corner" role="button" tabindex="0" data-origin="front-right" title="X0 Y0 on the stock’s front right corner"></span></span></div>
               <details class="mw-stock-prog" id="mw-stock-prog" hidden>
                 <summary id="mw-stock-prog-chip"></summary>
@@ -7075,6 +7075,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-stock-clear').addEventListener('click', function() { clearStock(); stockSync(); });
     $('mw-migrated-ok').addEventListener('click', function() { $('mw-migrated').hidden = true; });
     $('mw-stock-far').addEventListener('click', function() { readMachineState().then(function() { stockFromSpindle(); stockSync(); }); });
+    $('mw-stock-usez').addEventListener('click', function() { readMachineState().then(function() { useZeroAsCorner(); stockSync(); }); });
     $('mw-stock-fit').addEventListener('click', function() { stockFromProgram(); stockSync(); });
     $('mw-stock-t').addEventListener('input', function() { holes.thickFrom = 'typed'; showTStore(); });
     $('mw-stock-tauto').addEventListener('change', function() { setThickAuto($('mw-stock-tauto').checked); stockSync(); saveSettings(); });
@@ -7551,6 +7552,27 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var sz = stockSize();
     if (sz && Math.abs(Math.abs(m.dx) - sz.w) < 0.05 && Math.abs(Math.abs(m.dy) - sz.l) < 0.05) return null;
     return m;
+  }
+  // Nothing placed but X0 Y0 set: where Corner on X0 Y0 would put the
+  // stock's corner, and which corner (toward the spindle when it's been
+  // jogged off X0 Y0, else the one picked). null otherwise.
+  function provisionalCorner() {
+    if (holes.zeroMode !== 'stock' || holes.stockBy !== 'pins' || holes.pins.length) return null;
+    var m = farMeasure();
+    if (!m.zero) return null;
+    return { at: m.from, corner: m.err === 'near' || m.err ? $('mw-stock-corner').value : m.corner };
+  }
+  function useZeroAsCorner() {
+    var pc = provisionalCorner();
+    if (!pc) return;
+    setStockBy('zero');
+    holes.stockAnchor = { x: pc.at.x, y: pc.at.y, wcs: WCS_NAMES[holeWcs()] };
+    $('mw-stock-corner').value = pc.corner;
+    holes.stockDotSet = false;
+    setStockZero(pc.corner);
+    var status = $('mw-hole-status');
+    status.setAttribute('data-state', 'ok');
+    status.textContent = WCS_NAMES[holeWcs()] + ' X0 Y0 is now the stock\u2019s ' + stockPointName(pc.corner) + ' (Corner on X0 Y0): pick another corner in the menu if it\u2019s not that one' + (stockSize() ? '.' : ', and give the size (or jog over the far corner and press Far Corner Is Here).');
   }
   // Width and length from the spindle over the stock's far corner.
   function stockFromSpindle() {
@@ -9068,7 +9090,18 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (sx1 > sx0 && sy1 > sy0) add('rect', { class: 'mw-h-stock', x: X(sx0), y: Y(sy1), width: ((sx1 - sx0) * sc).toFixed(1), height: ((sy1 - sy0) * sc).toFixed(1) });
     }
     // Far Corner Is Here's preview: the stock from its corner to the spindle, dashed (red on the pins' side).
-    var fp = farPreview();
+    var fp = farPreview(), pcm = !fp && provisionalCorner();
+    // Nothing placed but X0 Y0 set: where Corner on X0 Y0 would put the stock, dashed (a corner mark without a size).
+    if (pcm) {
+      var psz = stockSize(), pr = psz ? stockRect(pcm.at.x, pcm.at.y, psz.w, psz.l, pcm.corner) : null;
+      if (pr) add('rect', { class: 'mw-h-stock-far', x: X(pr.minX), y: Y(pr.maxY), width: ((pr.maxX - pr.minX) * sc).toFixed(1), height: ((pr.maxY - pr.minY) * sc).toFixed(1) });
+      else {
+        var px = +X(pcm.at.x), py = +Y(pcm.at.y), sxn = /right/.test(pcm.corner) ? -1 : 1, syn = /^back/.test(pcm.corner) ? 1 : -1;
+        add('path', { class: 'mw-h-stock-far', style: 'fill: none', d: 'M' + (px + 40 * sxn) + ' ' + py + 'H' + px + 'V' + (py + 40 * syn) });
+      }
+      var pxl = +X(pcm.at.x), pyl = +Y(pcm.at.y), prt = pxl > w - 160;
+      add('text', { class: 'mw-h-far-label', x: (prt ? pxl - 12 : pxl + 12).toFixed(1), y: (pyl + (/^back/.test(pcm.corner) ? -10 : 20)).toFixed(1), 'text-anchor': prt ? 'end' : 'start' }, 'Stock here? Corner on X0 Y0');
+    }
     if (fp) {
       var fy = { x: -fp.ex.y, y: fp.ex.x }, fq = [[0, 0], [1, 0], [1, 1], [0, 1]].map(function(c) {
         return { x: fp.from.x + c[0] * fp.dx * fp.ex.x + c[1] * fp.dy * fy.x, y: fp.from.y + c[0] * fp.dx * fp.ex.y + c[1] * fp.dy * fy.y };
@@ -9320,7 +9353,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (!sp) msg = holes.stockBy === 'pins' ? PIN_PROBLEMS.few : PIN_PROBLEMS.anchor;
     // Nothing placed, but X0 Y0 set (on a corner, say, from Hole mode): it can be the stock's corner.
     if ((!sp || (!sp.corner && (holes.stockBy === 'zero' || !holes.pins.length))) && farMeasure().zero) {
-      msg = (holes.stockBy === 'pins' ? PIN_PROBLEMS.few + ' Or, with ' : 'With ') + WCS_NAMES[holeWcs()] + ' X0 Y0 already on a corner of the stock: jog over its opposite corner and press Far Corner Is Here (the map shows the size as you jog)' +
+      msg = (holes.stockBy === 'pins' ? PIN_PROBLEMS.few + ' Or, with ' : 'With ') + WCS_NAMES[holeWcs()] + ' X0 Y0 already on a corner of the stock: press Corner on ' + WCS_NAMES[holeWcs()] + ' X0 Y0 (the map shows where the stock would go, dashed), or jog over its opposite corner and press Far Corner Is Here (the map shows the size as you jog)' +
         ($('mw-stock-fit').hidden ? '.' : ', or press Use Program Size to put the stock round X0 Y0 as it is.');
     }
     else if (sp.problem === 'under') msg = holeName(sp.problemPin) + ' is under the stock: a wrong tap, or the size is too big.';
@@ -9342,6 +9375,9 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     note.textContent = msg;
     note.classList.toggle('mw-warn-text', !!(sp && (sp.problem || sp.pinUnset)) || (!sp && stockMode && holes.stockBy === 'zero'));
     $('mw-stock-far').hidden = false;
+    var pcv = provisionalCorner();
+    $('mw-stock-usez').hidden = !pcv;
+    if (pcv) $('mw-stock-usez').textContent = 'Corner on ' + WCS_NAMES[holeWcs()] + ' X0 Y0';
     var fpv = farPreview();
     $('mw-stock-far').innerHTML = 'Far Corner Is Here' + (fpv && !fpv.err ? '<span class="mw-far-size">' + shown(Math.abs(fpv.dx)) + ' \u00d7 ' + shown(Math.abs(fpv.dy)) + ' ' + unitName() + '</span>' : '');
     // The stock's turn, beside its size, when it isn't square to the machine.

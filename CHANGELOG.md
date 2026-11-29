@@ -10,6 +10,7 @@ What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). I
 - **Stock from an X0 Y0 you already set:** with nothing placed (no pins, no corner) but X0 Y0 set on one of the stock's corners, say on a hole in Hole mode, Far Corner Is Here measures from X0 Y0 and takes it as the stock's corner, and Use Program Size puts the stock round X0 Y0 as it is, so Set has nothing to move. The stock card says so while nothing is placed.
 - **Stock Holes shows where the holes go:** a top view, to scale, of the stock over the spoilboard's holes, with the bolt holes (and counterbores), pin holes and slot it will cut, the flip line, X0 Y0 and the loaded program's cuts, holes in their way ringed.
 - **Follow Z0 is a switch:** the button beside Thick is now a sliding on / off switch, so it reads at a glance whether Thick follows Z0.
+- **One tap to use X0 Y0 as the stock's corner:** with nothing placed and X0 Y0 set, Stock mode shows a **Corner on G54 X0 Y0** button beside Far Corner Is Here, and the map draws where the stock would go, dashed, before you press it (the corner follows the spindle when it's been jogged toward the stock's far side). It isn't taken on its own: X0 Y0 is often a hole, the stock's center or the program's own origin, and Stock Holes cuts where the stock is placed.
 - **Use Program Size keeps the program's X0 Y0:** when its X0 Y0 isn't the middle, Set puts X0 Y0 on the program's own point on the stock (shown as "Program X0 Y0"), not on whichever dot was picked before.
 
 ## 0.5.21: A Stock button for Hole Depth
