@@ -633,6 +633,15 @@
   .mw-hole-map .mw-h-suppressed:hover .mw-h-hole { stroke: var(--mw-accent-text); stroke-width: 1.5; }
   .mw-hole-map .mw-h-select { fill: color-mix(in srgb, var(--color-accent) 10%, transparent); stroke: var(--mw-accent-text); stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
   .mw-hole-map .mw-h-wcs { stroke: var(--mw-accent-text); stroke-width: 2; fill: none; }
+  /* The other work offsets' X0 Y0: smaller, each in its own tint. */
+  .mw-hole-map .mw-h-wcs2 { stroke-width: 1.5; fill: none; }
+  .mw-hole-map .mw-h-wcs2-label { font-size: 10px; font-weight: 700; paint-order: stroke; stroke: var(--color-surface); stroke-width: 3px; }
+  .mw-hole-map path.mw-h-wcs-t1 { stroke: #7fd1b9; } .mw-hole-map text.mw-h-wcs-t1 { fill: #7fd1b9; }
+  .mw-hole-map path.mw-h-wcs-t2 { stroke: #8fb3ff; } .mw-hole-map text.mw-h-wcs-t2 { fill: #8fb3ff; }
+  .mw-hole-map path.mw-h-wcs-t3 { stroke: #d9b07a; } .mw-hole-map text.mw-h-wcs-t3 { fill: #d9b07a; }
+  .mw-hole-map path.mw-h-wcs-t4 { stroke: #c89bff; } .mw-hole-map text.mw-h-wcs-t4 { fill: #c89bff; }
+  .mw-hole-map path.mw-h-wcs-t5 { stroke: #ff9f80; } .mw-hole-map text.mw-h-wcs-t5 { fill: #ff9f80; }
+  .mw-hole-map path.mw-h-wcs-t6 { stroke: #a8d977; } .mw-hole-map text.mw-h-wcs-t6 { fill: #a8d977; }
   /* The spindle as ncSender's Top view shows its cutter model from above:
      the collet nut's silver ring, the collet, and the bit at the center. */
   .mw-hole-map .mw-h-spindle { pointer-events: none; }
@@ -9062,6 +9071,27 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     ROOT.querySelectorAll('[data-hole-wcs]').forEach(function(el) { el.textContent = wcs; });
     $('mw-hole-wcs').options[0].textContent = 'Active (' + WCS_NAMES[activeWcs()] + ')';
     var zero = xyOf(ms[wcs.toLowerCase()]), here = xyOf(ms.MPos);
+    // The other work offsets' X0 Y0 (G54-G59), each a small cross in its own
+    // tint, so an offset left on an old job shows. Not ones never set
+    // (machine 0, 0), off the bed, or used to store the Z0 macros' values;
+    // ones on the same spot share a label, and one on Set's own joins its.
+    var store = (function() { var s = readSettings() || {}; return [s.slot, s.backup, s.thick].map(Number); })(), withMain = [], spots = [];
+    [1, 2, 3, 4, 5, 6].forEach(function(n) {
+      var nm = WCS_NAMES[n], q = xyOf(ms[nm.toLowerCase()]);
+      if (nm === wcs || !q || store.indexOf(n) >= 0 || (Math.abs(q.x) < 1e-6 && Math.abs(q.y) < 1e-6)) return;
+      if (q.x < minX || q.x > minX + t.xMm || q.y < minY || q.y > minY + t.yMm) return;
+      if (zero && Math.hypot(q.x - zero.x, q.y - zero.y) < 0.01) { withMain.push(nm); return; }
+      var at = spots.filter(function(sp) { return Math.hypot(sp.q.x - q.x, sp.q.y - q.y) < 0.01; })[0];
+      if (at) at.names.push(nm); else spots.push({ q: q, names: [nm], n: n });
+    });
+    spots.forEach(function(sp) {
+      var ox = +X(sp.q.x), oy = +Y(sp.q.y), rt = ox > pad + t.xMm * sc0 - 90;
+      add('path', { class: 'mw-h-wcs2 mw-h-wcs-t' + sp.n, d: 'M' + (ox - 6) + ' ' + oy + 'H' + (ox + 6) + 'M' + ox + ' ' + (oy - 6) + 'V' + (oy + 6) });
+      var ol = add('text', { class: 'mw-h-wcs2-label mw-h-wcs-t' + sp.n, x: (rt ? ox - 8 : ox + 8).toFixed(1), y: (oy + 14).toFixed(1), 'text-anchor': rt ? 'end' : 'start' }, sp.names.join(' \u00b7 '));
+      var otip = document.createElementNS(ns, 'title');
+      otip.textContent = sp.names.join(' and ') + ' X0 Y0: machine X ' + fmt(sp.q.x) + ', Y ' + fmt(sp.q.y) + ' mm. Set changes ' + wcs + ', not ' + (sp.names.length > 1 ? 'these' : 'this') + ': pick ' + (sp.names.length > 1 ? 'one' : 'it') + ' in the dock to set it.';
+      ol.appendChild(otip);
+    });
     if (zero) {
       // Off the bed (a work offset set far away, or never set): pinned to
       // the nearest edge and said so, rather than drawn outside the map.
@@ -9070,9 +9100,9 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       var zx = +X(cx), zy = +Y(cy), right = zx > pad + t.xMm * sc0 - 120, low = zy < padT + 14;
       add('path', { class: 'mw-h-wcs' + (off ? ' mw-h-wcs-off' : ''), d: 'M' + (zx - 9) + ' ' + zy + 'H' + (zx + 9) + 'M' + zx + ' ' + (zy - 9) + 'V' + (zy + 9) });
       var zl = add('text', { class: off ? 'mw-h-wcs-off-label' : '', x: (right ? zx - 11 : zx + 11).toFixed(1), y: (low ? zy + 16 : zy - 6).toFixed(1), 'text-anchor': right ? 'end' : 'start' },
-        wcs + ' X0 Y0' + (off ? ' off the bed' : ''));
+        [wcs].concat(withMain).join(' \u00b7 ') + ' X0 Y0' + (off ? ' off the bed' : ''));
       var ztip = document.createElementNS(ns, 'title');
-      ztip.textContent = wcs + ' X0 Y0: machine X ' + fmt(zero.x) + ', Y ' + fmt(zero.y) + ' mm' + (off ? ', outside the machine\u2019s travel (shown at the nearest edge). Set it again on a hole if you use it.' : '');
+      ztip.textContent = [wcs].concat(withMain).join(' and ') + ' X0 Y0: machine X ' + fmt(zero.x) + ', Y ' + fmt(zero.y) + ' mm' + (off ? ', outside the machine\u2019s travel (shown at the nearest edge). Set it again on a hole if you use it.' : '');
       zl.appendChild(ztip);
     }
     var stock = stockShown(), tiltSp = stockPlacement(), tiltBox = tiltSp && !tiltSp.problem && tiltSp.tilt && !tiltSp.rect ? tiltSp.box : null;
