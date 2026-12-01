@@ -6,6 +6,7 @@ What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). I
 ## Unreleased
 
 ### 🔧 Better
+- **Label any one row or column:** Cut Board › Labels has **One row or column**: type a row's letter (C) for its column numbers, or a column's number (5) for its row letters, its first hole named in full, for when the first row or column is hidden under a fixture or you want names where you work.
 - **Far Corner Is Here shows what it will give:** while you jog in Stock mode, the map draws the stock from its placed corner to the spindle, dashed, with its size (red on the pins' side), and the button shows the size.
 - **Stock from an X0 Y0 you already set:** with nothing placed (no pins, no corner) but X0 Y0 set on one of the stock's corners, say on a hole in Hole mode, Far Corner Is Here measures from X0 Y0 and takes it as the stock's corner, and Use Program Size puts the stock round X0 Y0 as it is, so Set has nothing to move. The stock card says so while nothing is placed.
 - **Stock Holes shows where the holes go:** a top view, to scale, of the stock over the spoilboard's holes, with the bolt holes (and counterbores), pin holes and slot it will cut, the flip line, X0 Y0 and the loaded program's cuts, holes in their way ringed.

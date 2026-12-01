@@ -1693,11 +1693,16 @@
         <div class="mw-row mw-row-5">
           <div class="mw-field mw-span-2">
             <label for="mw-lab-mode">Labels</label>
-            <select class="mw-select" id="mw-lab-mode" title="Every hole: each one's name (B3). Edges: the first row's column numbers and the first column's row letters. Inch / mm marks: the distance from the work offset's X0 Y0 every Spacing, along its row and up its column, like a ruler.">
+            <select class="mw-select" id="mw-lab-mode" title="Every hole: each one's name (B3). Edges: the first row's column numbers and the first column's row letters. One row or column: the one you name, a row's column numbers or a column's row letters. Inch / mm marks: the distance from the work offset's X0 Y0 every Spacing, along its row and up its column, like a ruler.">
               <option value="every" selected>Every hole</option>
               <option value="edges">First row and column</option>
+              <option value="line">One row or column</option>
               <option value="ruler">Inch / mm marks</option>
             </select>
+          </div>
+          <div class="mw-field mw-lab-line" hidden>
+            <label for="mw-lab-line">Row or Column</label>
+            <input class="mw-input" type="text" autocomplete="off" spellcheck="false" id="mw-lab-line" value="A" placeholder="C or 5" title="A row's letter (C) for its holes' column numbers, or a column's number (5) for its holes' row letters, as the XY0 Picker's map names them. Its first hole gets its whole name (C1).">
           </div>
           <div class="mw-field mw-lab-ruler" hidden>
             <label for="mw-lab-space">Spacing (<span class="mw-unit">mm</span>)</label>
@@ -4200,8 +4205,24 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var count = rulerPlacements(cur).labels.length;
     return count > start ? { offXMm: cur.offXMm, offYMm: cur.offYMm, yOffXMm: cur.yOffXMm, yOffYMm: cur.yOffYMm, count: count, more: count - start } : null;
   }
+  // A typed row or column for Labels' One row or column: a row's letters
+  // (C, AA) as { row }, a column's number (5) as { col }, else null.
+  function labelLine(text) {
+    var s = String(text || '').trim().toUpperCase(), n = 0;
+    if (/^\d+$/.test(s)) return +s > 0 ? { col: +s } : null;
+    if (!/^[A-Z]{1,3}$/.test(s)) return null;
+    for (var i = 0; i < s.length; i++) n = n * 26 + s.charCodeAt(i) - 64;
+    return { row: n };
+  }
+  // mode 'line' (o.line from labelLine): one row's holes get their column
+  // numbers, or one column's their row letters, the first of them (the
+  // lowest column or row given) its whole name.
   function labelPlacements(holes, mode, o) {
-    var labels = [], skipped = [], h = o.textMm, gap = o.gapMm;
+    var labels = [], skipped = [], h = o.textMm, gap = o.gapMm, ln = mode === 'line' ? o.line || {} : null, first = {};
+    if (ln) holes.forEach(function(p) {
+      var k = (p.layer || 1) + ':' + (ln.row ? p.row : p.col);
+      if (p.tag && (ln.row ? p.row === ln.row : p.col === ln.col) && !(first[k] && (ln.row ? first[k].col : first[k].row) <= (ln.row ? p.col : p.row))) first[k] = p;
+    });
     // Every label on its usual side first, then the ones that didn't fit
     // there on the other side, where they mustn't come within the gap of a
     // label already placed (the last column's would land on the label
@@ -4210,7 +4231,9 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     holes.forEach(function(p, i) {
       if (!p.tag) return;
       var m = /^([A-Z]+)(\d+)$/.exec(p.tag);
-      var text = mode === 'every' ? p.tag : p.row === 1 && p.col === 1 ? p.tag : p.row === 1 ? m[2] : p.col === 1 ? m[1] : '';
+      var text = mode === 'every' ? p.tag
+        : ln ? (ln.row ? p.row === ln.row : p.col === ln.col) ? first[(p.layer || 1) + ':' + (ln.row ? p.row : p.col)] === p ? p.tag : ln.row ? m[2] : m[1] : ''
+        : p.row === 1 && p.col === 1 ? p.tag : p.row === 1 ? m[2] : p.col === 1 ? m[1] : '';
       if (text) tries.push({ p: p, i: i, text: text });
     });
     tries.forEach(function(t) {
@@ -10567,16 +10590,23 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var d = dgKit(), mode = $('mw-lab-mode').value, r = 13, cols = [110, 210, 310], rows = [140, 70];
     var tool = o.laser ? 'a laser' : o.pen ? 'a pen' : 'a V-bit';
     var X = 440, y = 26, say = function(t, cls) { d.text(X, y, t, cls); y += 15; };
+    var ln = mode === 'line' ? labelLine($('mw-lab-line').value) : null;
     if (mode !== 'ruler') {
       cols.forEach(function(x, i) { rows.forEach(function(yy, j) {
         d.circ('mw-d-hole', x, yy, r);
         if (mode === 'every') d.text(x + r + 4, yy - r + 2, String.fromCharCode(65 + j) + (i + 1), 'mw-d-label');
+        // One row or column: drawn as the second row or column, named as typed.
+        if (mode === 'line' && ln && (ln.row ? j === 1 : i === 1))
+          d.text(x + r + 4, yy - r + 2, ln.row ? (i ? String(i + 1) : rowLetters(ln.row) + '1') : (j ? 'B' : 'A' + ln.col), 'mw-d-label');
       }); });
       if (mode === 'edges') {
         cols.forEach(function(x, i) { d.text(x, rows[0] + r + 18, String(i + 1), 'mw-d-label', 'middle'); });
         rows.forEach(function(yy, j) { d.text(cols[0] - r - 12, yy + 5, String.fromCharCode(65 + j), 'mw-d-label', 'end'); });
       }
-      say(mode === 'every' ? 'Every hole’s name beside it' : 'Column numbers along the first row,', 'mw-d-val');
+      if (mode === 'line') {
+        say(!ln ? 'Name a row (C) or a column (5)' : ln.row ? 'Column numbers along row ' + rowLetters(ln.row) + ',' : 'Row letters up column ' + ln.col + ',', 'mw-d-val');
+        if (ln) say('its first hole’s whole name', 'mw-d-val');
+      } else say(mode === 'every' ? 'Every hole’s name beside it' : 'Column numbers along the first row,', 'mw-d-val');
       if (mode === 'edges') say('row letters up the first column', 'mw-d-val');
       say('as the XY0 Picker’s map names them', 'mw-d-note');
       say('with ' + tool + '; Z0 on the top', 'mw-d-note');
@@ -10647,7 +10677,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   var CUT_SAVED = {
     lengths: ['cut-bit', 'cut-thick', 'cut-depth', 'cut-step', 'cut-feed', 'cut-plunge', 'fit-size', 'fit-step', 'fit-edge', 'fit-depth', 'chm-width', 'thr-major', 'thr-pitch', 'thr-depth', 'thr-mill', 'thr-feed', 'lab-height', 'lab-depth', 'lab-feed', 'lab-space', 'lab-offx', 'lab-offy', 'lab-yoffx', 'lab-yoffy',
       'sh-bolt', 'sh-cb', 'sh-cbd', 'sh-pin', 'sh-slot', 'sh-margin', 'sh-break', 'sh-depth', 'trk-width', 'trk-depth', 'gl-depth', 'gl-feed', 'gl-space', 'lt-fmin', 'lt-fmax'],
-    plain: ['cut-stepover', 'cut-peck', 'cut-tip', 'cut-tip-angle', 'cut-mat', 'cut-feeds-style', 'cut-flutes', 'cut-rpm', 'cut-delay', 'fit-count', 'chm-angle', 'thr-size', 'thr-hand', 'thr-passes', 'lab-power', 'lab-mode', 'lab-tool', 'lab-pen', 'sh-mode', 'sh-which', 'sh-axis', 'sh-pingrid', 'sh-boltgrid', 'sh-boltsize', 'gl-tool', 'gl-pen', 'gl-power', 'gl-on', 'gl-origin', 'lt-pmin', 'lt-pmax', 'lt-pn', 'lt-fn', 'cad-origin'],
+    plain: ['cut-stepover', 'cut-peck', 'cut-tip', 'cut-tip-angle', 'cut-mat', 'cut-feeds-style', 'cut-flutes', 'cut-rpm', 'cut-delay', 'fit-count', 'chm-angle', 'thr-size', 'thr-hand', 'thr-passes', 'lab-power', 'lab-mode', 'lab-line', 'lab-tool', 'lab-pen', 'sh-mode', 'sh-which', 'sh-axis', 'sh-pingrid', 'sh-boltgrid', 'sh-boltsize', 'gl-tool', 'gl-pen', 'gl-power', 'gl-on', 'gl-origin', 'lt-pmin', 'lt-pmax', 'lt-pn', 'lt-fn', 'cad-origin'],
     checks: ['cut-list', 'cut-mist', 'cut-flood', 'cut-plate', 'sh-avoid']
   };
   var CUT_INCH_DEFAULTS = { 'cut-bit': 0.25, 'cut-depth': 0.71, 'cut-step': 0.12, 'cut-feed': 60, 'cut-plunge': 20,
@@ -11284,7 +11314,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       pl = labelPlacements(holes.grid.filter(function(q) {
         return q.col != null && !q.suppressed && !q.hidden && !q.blocked && (!o.plateOn || (o.plate && stockHoleCandidates([q], o.plate, holeR(q, hh), PLATE_EDGE_MM).length > 0));
       }), $('mw-lab-mode').value,
-        { textMm: textMm, gapMm: Math.max(1, textMm * 0.4), travel: state.travel, zones: uiZones(), all: holes.grid.filter(function(q) { return !q.hidden && !q.suppressed; }),
+        { line: labelLine($('mw-lab-line').value), textMm: textMm, gapMm: Math.max(1, textMm * 0.4), travel: state.travel, zones: uiZones(), all: holes.grid.filter(function(q) { return !q.hidden && !q.suppressed; }),
           holeR: function(q) { return holeR(q, hh); }, tracks: labelTracks(hh),
           within: o.plateOn && o.plate ? (function(r, m) { return { minX: r.minX + m, maxX: r.maxX - m, minY: r.minY + m, maxY: r.maxY - m }; })(o.plate, PLATE_EDGE_MM + (laser ? 0 : 1)) : null });
     }
@@ -11294,6 +11324,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (ruler && !(spaceMm >= 3)) probs.push('Spacing must be at least ' + shown(3) + ' ' + unitName());
     else if (ruler && !o.wcs) probs.push('The work offset’s X0 Y0 isn’t known yet: the marks measure from it');
     else if (!(textMm > 0)) probs.push('Text Height must be more than 0');
+    else if ($('mw-lab-mode').value === 'line' && !labelLine($('mw-lab-line').value)) probs.push('Row or Column must be a row’s letter (C) or a column’s number (5)');
+    else if ($('mw-lab-mode').value === 'line' && !pl.labels.length && !pl.skipped.length) probs.push('No ' + (labelLine($('mw-lab-line').value).row ? 'row ' : 'column ') + $('mw-lab-line').value.trim().toUpperCase() + ' on the board');
     else if (!pl.labels.length) probs.push('No labels fit: try a smaller Text Height');
     if (!(o.feed > 0)) probs.push('Feed must be more than 0');
     if (laser && !(o.power > 0)) probs.push('Laser Power must be more than 0');
@@ -11307,6 +11339,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var l = labelSettings(), laser = l.o.laser;
     labelDiagram(l.o);
     ROOT.querySelectorAll('.mw-lab-ruler').forEach(function(f) { f.hidden = $('mw-lab-mode').value !== 'ruler'; });
+    ROOT.querySelectorAll('.mw-lab-line').forEach(function(f) { f.hidden = $('mw-lab-mode').value !== 'line'; });
     $('mw-lab-depth').closest('.mw-field').hidden = laser;
     $('mw-lab-power').closest('.mw-field').hidden = !laser;
     var why = {};

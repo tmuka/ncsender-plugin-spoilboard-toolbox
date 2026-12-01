@@ -694,7 +694,8 @@ that doesn't follow the holes. Not sure of the power and speed? The **Laser test
   **Edge Distance** (10 mm) in from its edges so none breaks out of the side, smallest on the left, find the one your dowels fit, and set Hole Diameter to it.
 - **Chamfer the holes:** after cutting, a V-bit puts a small bevel around each hole's top edge, so dowels
   start easily and the edge doesn't crumble.
-- **Engrave the labels:** the fixture table's names beside the holes (every hole, or the edges), or
+- **Engrave the labels:** the fixture table's names beside the holes (every hole, the edges, or **One row or column**: type a row's
+  letter, such as C, for its holes' column numbers, or a column's number, such as 5, for its holes' row letters; its first hole gets its whole name, C1), or
   **Inch / mm marks**: the distance from the work offset's X0 Y0 every **Spacing** along its row and up its
   column, like a ruler. The X marks (along the row) and the Y marks (up the column) each have their own
   **Offset X / Y**, to keep clear of the dog holes, T-tracks and grid lines. A mark that would touch a dog hole
