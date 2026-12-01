@@ -1863,6 +1863,7 @@
         <svg class="mw-diagram mw-sh-diagram" id="mw-sh-diagram" viewBox="0 0 700 214" role="img" aria-label="Side view of the stock on the spoilboard: where Z0 is and how deep each hole goes."></svg>
         <p class="mw-hint" id="mw-sh-summary"></p>
         <div><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-sh-place" hidden title="Opens the XY0 Picker in Stock mode: tap the holes your pins are in, or use Current X0 Y0 on a corner, and give the stock's size and thickness.">Place the Stock in the XY0 Picker</button>
+          <button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-sh-usez" hidden title="Puts Z0's height above the recorded spoilboard in the XY0 Picker's Thick: right when Z0 is on this stock's top and the stock lies on the spoilboard.">Use Z0 for Thick</button>
           <button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-sh-zeropin" hidden title="For the second side: X0 Y0 on the round flip pin's center, which stays put when the stock turns over. Opens the XY0 Picker on it; hold Set there.">Zero on the Flip Pin</button></div>
         <p class="mw-status" id="mw-sh-note" role="status"></p>
         <div><button type="button" class="mw-btn" id="mw-sh-generate">Generate Stock Holes</button></div>
@@ -10172,7 +10173,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         // Z0 is checked against the recorded spoilboard height: it must be
         // the plate's thickness above it, or T (the depth limit) is wrong.
         var above = o.zWcs - state.spoilZ;
-        if (above < o.plateThickMm / 2) out.push('Stock on top: ' + o.wcsName + ' Z0 is on the spoilboard, not the stock\u2019s top: put it there first (SBT: Z0 on stock top, or touch off)');
+        if (above < o.plateThickMm / 2 && above > 0.1) out.push('Stock on top: ' + o.wcsName + ' Z0 is ' + shown(above) + ' ' + unitName() + ' above the spoilboard, but the stock\u2019s Thick in the XY0 Picker is ' + shown(o.plateThickMm) + ' ' + unitName() + ': if Z0 is on this stock\u2019s top, change Thick; if not, put Z0 there (SBT: Z0 on stock top, or touch off)');
+        else if (above < o.plateThickMm / 2) out.push('Stock on top: ' + o.wcsName + ' Z0 is on the spoilboard, not the stock\u2019s top: put it there first (SBT: Z0 on stock top, or touch off)');
         else if (Math.abs(above - o.plateThickMm) > 0.5) out.push('Stock on top: ' + o.wcsName + ' Z0 is ' + shown(above) + ' ' + unitName() + ' above the spoilboard but the stock\u2019s T is ' + shown(o.plateThickMm) + ' ' + unitName() + ': measure or type the stock\u2019s thickness, and check Z0 is on its top');
       }
     }
@@ -11441,7 +11443,13 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (thick > 0 && o.zWcs != null && state.spoilZ) {
       var above = o.zWcs - state.spoilZ, slotName = WCS_NAMES[+$('mw-slot').value] || 'G59.3';
       res.above = above;
-      if (above < thick / 2) probs.push(o.wcsName + ' Z0 is ' + (Math.abs(above) < 0.05 ? 'on the spoilboard' : shown(above) + ' ' + unitName() + ' above the spoilboard') + ', not on the stock’s top: put it there first (SBT: Z0 on stock top, or touch off)');
+      // Well above the spoilboard but under half of T: Z0 may be on a
+      // thinner stock's top (a sheet) with T left from the last stock.
+      if (above < thick / 2 && above > 0.1) {
+        res.useAbove = above;
+        probs.push(o.wcsName + ' Z0 is ' + shown(above) + ' ' + unitName() + ' above the spoilboard, but the stock’s Thick is ' + shown(thick) + ' ' + unitName() +
+          ': if Z0 is on this stock’s top, Thick is out of date (Use Z0 for Thick, or turn on Follow Z0 by Thick); if not, put Z0 on the stock’s top (SBT: Z0 on stock top, or touch off)');
+      } else if (above < thick / 2) probs.push(o.wcsName + ' Z0 is ' + (Math.abs(above) < 0.05 ? 'on the spoilboard' : shown(above) + ' ' + unitName() + ' above the spoilboard') + ', not on the stock’s top: put it there first (SBT: Z0 on stock top, or touch off)');
       else if (Math.abs(above - thick) > 0.5) res.warn = o.wcsName + ' Z0 is ' + shown(above) + ' ' + unitName() + ' above the spoilboard height recorded in ' + slotName + ' Z, but T is ' + shown(thick) + ' ' + unitName() +
         '. The holes are cut down from Z0, so check it\u2019s on this stock\u2019s top: touch the bit to the top and ncSender\u2019s Z should read 0. If it does, something ' + shown(above - thick) + ' ' + unitName() +
         ' thick is under the stock, or the recorded spoilboard height is out of date (record it again in Z0 macros before using SBT: Z0 on spoilboard).';
@@ -11725,6 +11733,17 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       text += ' It lifts to Safe Z between holes, to clear the clamps. Take the pins out of the holes under the stock first: the bit goes into them.';
     }
     $('mw-sh-zeropin').hidden = !(s.pins && s.flip && !s.probs.length);
+    $('mw-sh-usez').hidden = !(s.useAbove > 0);
+    $('mw-sh-usez').textContent = s.useAbove > 0 ? 'Use Z0 for Thick: ' + shown(s.useAbove) + ' ' + unitName() : '';
+    $('mw-sh-usez').onclick = s.useAbove > 0 ? function() {
+      // Typed, as if by hand: Follow Z0 off, so it stays.
+      if (holes.thickAuto) setThickAuto(false);
+      var el = $('mw-stock-t');
+      el.value = String(+shown(s.useAbove));
+      holes.thickFrom = 'typed';
+      flagField(el, false);
+      showTStore(); renderHoles(); renderCutTab(); saveSettings();
+    } : null;
     $('mw-sh-place').hidden = !!s.rect && $('mw-stock-t').value.trim() !== '';
     $('mw-sh-summary').textContent = text;
     stockTopDiagram(s);

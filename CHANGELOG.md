@@ -3,6 +3,11 @@
 What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). Install or update from
 [Releases](https://github.com/tmuka/ncsender-plugin-spoilboard-toolbox/releases).
 
+## Unreleased
+
+### 🐛 Fixed
+- **Stock Holes on a thinner stock:** with Z0 on a new, thinner stock's top (an aluminum sheet, say) and Thick still the last stock's, Stock Holes said Z0 wasn't on the stock's top. It now says Thick may be out of date and offers **Use Z0 for Thick** (Z0's height above the spoilboard). Dog holes' Into the stock on top says the same.
+
 ## 0.5.22: Stock from X0 Y0, and labels on any row
 
 ### 🔧 Better
