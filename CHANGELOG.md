@@ -3,7 +3,7 @@
 What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). Install or update from
 [Releases](https://github.com/tmuka/ncsender-plugin-spoilboard-toolbox/releases).
 
-## Unreleased
+## 0.5.22: Stock from X0 Y0, and labels on any row
 
 ### 🔧 Better
 - **Label any one row or column:** Cut Board › Labels has **One row or column**: type a row's letter (C) for its column numbers, or a column's number (5) for its row letters, its first hole named in full, for when the first row or column is hidden under a fixture or you want names where you work.
