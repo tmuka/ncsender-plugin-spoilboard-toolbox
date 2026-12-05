@@ -3,7 +3,7 @@
 What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). Install or update from
 [Releases](https://github.com/tmuka/ncsender-plugin-spoilboard-toolbox/releases).
 
-## Unreleased
+## 0.5.24: No more moving over from Zero Swapper
 
 ### 🔧 Better
 - **No more moving over from Zero Swapper:** the one-time move from the old plugin ID (`com.tmuka.zeroswapper`: copying its settings, moving its keyboard shortcuts and uninstalling it) is gone, since ncSender's plugin review asks plugins not to touch other plugins or ncSender's shortcuts. Still on Zero Swapper? Copy your settings by hand, or set Spoilboard Toolbox up again, and uninstall Zero Swapper from the Plugins tab.
