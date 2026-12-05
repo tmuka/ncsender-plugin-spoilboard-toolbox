@@ -1,6 +1,6 @@
 # Spoilboard Toolbox (formerly Zero Swapper): notes for working on this plugin
 
-Spoilboard Toolbox (`com.tmuka.spoilboard-toolbox` from 0.4.0, `com.tmuka.zeroswapper` before that, whose settings and shortcuts `migrateFromOldId` moves over once and whose copy it uninstalls; Zero Swapper before 0.3.36, Macro Wiz before 0.3.1, with id `com.tmuka.macrowiz` before 0.3.3) is a
+Spoilboard Toolbox (`com.tmuka.spoilboard-toolbox` from 0.4.0, `com.tmuka.zeroswapper` before that (0.4.0 to 0.5.23 moved its settings and shortcuts over and uninstalled it, `migrateFromOldId`; removed after ncSender's registry review flagged it); Zero Swapper before 0.3.36, Macro Wiz before 0.3.1, with id `com.tmuka.macrowiz` before 0.3.3) is a
 client-only ncSender plugin. It runs a wizard that checks a
 grblHAL controller, then writes ncSender macros (M98 macros) that put work Z0 on the spoilboard or the
 stock top with any measured tool, without probing each time. README.md is the user guide; this file

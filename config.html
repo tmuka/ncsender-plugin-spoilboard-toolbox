@@ -849,10 +849,6 @@
       <span id="mw-migrated-text"></span>
       <button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-migrated-ok">Got It</button>
     </div>
-    <div class="mw-banner" id="mw-moved" hidden>
-      <span id="mw-moved-text"></span>
-      <button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-moved-ok">Done</button>
-    </div>
     <div class="mw-banner" id="mw-surface" hidden>
       <span id="mw-surface-text"></span>
       <button type="button" class="mw-btn mw-btn-small" id="mw-surface-record">Record Height</button>
@@ -2037,9 +2033,6 @@
   var FALLBACK_PORT = __SERVER_PORT__;
   var initialConfig = __INITIAL_CONFIG__;
   var PLUGIN_ID = 'com.tmuka.spoilboard-toolbox';
-  // The ID before 0.4.0. Its settings and keyboard shortcuts move to this
-  // one once, and that copy is uninstalled (migrateFromOldId).
-  var OLD_PLUGIN_ID = 'com.tmuka.zeroswapper';
 
   var BASE_URL = (window.ncSender && typeof window.ncSender.getApiBaseUrl === 'function')
     ? window.ncSender.getApiBaseUrl(FALLBACK_PORT) : '';
@@ -6788,61 +6781,6 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       : WCS_NAMES[s.wcs] + ' Z0 is ' + (onSpoil ? 'on the spoilboard' : onStock ? 'on the stock top' : 'your own (' + mm(cur) + ')') + '.';
   }
 
-  // One time, on the first open under the new ID: the old ID's settings
-  // (Setup, profiles, everything) are copied here, its keyboard shortcuts
-  // (Plugin:<id>:...) renamed, and the old copy uninstalled, so there's one
-  // menu entry and no stale update badge. Its settings file stays on disk.
-  // The whole keyboardBindings object is sent, since ncSender's page merges
-  // a settings change shallowly and a partial one would hide the others.
-  // nc: ncSender's settings when init has just read them.
-  async function migrateFromOldId(saved, nc) {
-    var notes = [], hasOwn = Object.keys(saved).length > 0, copied = false, keysDone = false;
-    try {
-      var list = await (await fetch(BASE_URL + '/api/plugins')).json();
-      list = Array.isArray(list) ? list : (list && list.plugins) || [];
-      var oldInstalled = list.some(function(p) { return (p.id || p.Id) === OLD_PLUGIN_ID; });
-      var old = hasOwn ? {} : await (await fetch(BASE_URL + '/api/plugins/' + OLD_PLUGIN_ID + '/settings')).json();
-      if (!hasOwn && old && typeof old === 'object' && Object.keys(old).length) {
-        saved = Object.assign({}, old, { migratedFrom: OLD_PLUGIN_ID });
-        var put = await fetch(BASE_URL + '/api/plugins/' + PLUGIN_ID + '/settings', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(saved)
-        });
-        if (!put.ok) throw new Error('saving them under the new ID failed (' + put.status + ')');
-        copied = true;
-        notes.push('your Setup, profiles and settings came across');
-      }
-      // Its shortcuts move whenever any are left under the old ID, so a
-      // first open that stopped part-way finishes the job on the next.
-      if (!nc) nc = await (await fetch(BASE_URL + '/api/settings')).json();
-      var kb = nc && nc.keyboardBindings, from = 'Plugin:' + OLD_PLUGIN_ID + ':', n = 0;
-      if (kb && typeof kb === 'object') {
-        var next = {};
-        Object.keys(kb).forEach(function(k) {
-          if (k.indexOf(from) !== 0 || !kb[k]) { next[k] = kb[k]; return; }
-          next[k] = null;
-          var to = 'Plugin:' + PLUGIN_ID + ':' + k.slice(from.length);
-          if (!kb[to]) next[to] = kb[k];
-          n++;
-        });
-        if (n) {
-          var pr = await fetch(BASE_URL + '/api/settings', {
-            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keyboardBindings: next })
-          });
-          if (!pr.ok) throw new Error('moving its keyboard shortcuts failed (' + pr.status + ')');
-          notes.push(n + ' keyboard shortcut' + (n === 1 ? '' : 's') + ' for it moved too');
-        }
-      }
-      keysDone = true;
-      if (oldInstalled) {
-        var del = await fetch(BASE_URL + '/api/plugins/' + OLD_PLUGIN_ID, { method: 'DELETE' });
-        notes.push(del.ok ? 'the old copy (' + OLD_PLUGIN_ID + ') was uninstalled' + (copied ? ', its settings kept on disk as a backup' : '')
-          : 'uninstall the old copy (' + OLD_PLUGIN_ID + ') from the Plugins tab');
-      }
-    } catch (e) {
-      notes.push('moving over from the old ID didn\u2019t finish (' + e.message + ')' + (keysDone ? '' : '; it tries again next time you open this') + ', and nothing old was removed');
-    }
-    return { saved: saved, notes: notes };
-  }
   // The first firmware and machine-state reads, started with the settings
   // read instead of after it, so the map can be drawn sooner (loadMachine).
   var early = null;
@@ -6885,11 +6823,10 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     setTimeout(revealPanel, 2500);
     // The block thickness comes from ncSender's own probe screen (Standard
     // Block, Z Thickness), stored there in mm, so there's one place to set it.
-    var probeBlockMm = null, ncSettings = null;
+    var probeBlockMm = null;
     try {
       var res = await fetch(BASE_URL + '/api/settings');
       var s = res.ok ? await res.json() : {};
-      ncSettings = res.ok ? s : null;
       state.imperial = (s.unitsPreference || 'metric') === 'imperial';
       var sz = Number(s.safeZHeight);
       state.safeZMm = s.safeZHeight != null && s.safeZHeight !== '' && isFinite(sz) ? sz : null;
@@ -6900,12 +6837,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     } catch (e) { /* metric */ }
     ROOT.querySelectorAll('.mw-unit').forEach(function(el) { el.textContent = state.imperial ? 'in' : 'mm'; });
     showSafeNote();
-    var moved = await migrateFromOldId(initialConfig || {}, ncSettings);
-    var saved = moved.saved;
-    if (moved.notes.length) {
-      $('mw-moved-text').textContent = 'Spoilboard Toolbox has a new plugin ID: ' + moved.notes.join('; ') + '.';
-      $('mw-moved').hidden = false;
-    }
+    var saved = initialConfig || {};
     var conv = state.imperial === (saved.units === 'imperial') ? 1 : (state.imperial ? 1 / MM_PER_INCH : MM_PER_INCH);
     var defaults = state.imperial ? { block: 0.5906, feed: 4, travel: 1.25, retract: 0.2, stock: 0.75 } : {};
     ['block', 'feed', 'travel', 'retract', 'stock'].forEach(function(k) {
@@ -11980,7 +11912,6 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     });
     $('mw-lt-generate').addEventListener('click', generateLaserTest);
     wireCal();
-    $('mw-moved-ok').addEventListener('click', function() { $('mw-moved').hidden = true; });
     $('mw-surface-ok').addEventListener('click', function() { holes.surfaceAck = holes.surfaceKey; $('mw-surface').hidden = true; saveSettings(); });
   }
 
