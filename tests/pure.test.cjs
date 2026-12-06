@@ -285,12 +285,16 @@ test('imperial: values in mm, G21 first and G20 last in every Z macro', () => {
   }
 });
 
-test('macro lines: no nested comments, and short enough for grblHAL', () => {
-  const m = buildMacros(Object.assign({}, base, { extras: allExtras }));
-  for (const k of Object.keys(m)) {
-    for (const line of m[k].body.split('\n')) {
-      assert.ok(!/\([^)]*\(/.test(line), 'nested: ' + line);
-      assert.ok(line.length < 200, 'long: ' + line);
+test('macro lines: comments closed and not nested, and short enough for grblHAL', () => {
+  // grblHAL rejects a line whose comment isn't closed (error:93), and stops the macro there.
+  for (const learn of [true, false]) {
+    const m = buildMacros(Object.assign({}, base, { extras: allExtras, learn: learn }));
+    for (const k of Object.keys(m)) {
+      for (const line of m[k].body.split('\n')) {
+        assert.ok(!/\([^)]*\(/.test(line), 'nested: ' + line);
+        assert.equal((line.match(/\(/g) || []).length, (line.match(/\)/g) || []).length, 'unclosed: ' + line);
+        assert.ok(line.length < 200, 'long: ' + line);
+      }
     }
   }
 });

@@ -2191,7 +2191,7 @@
     var guard = '[' + HOMED + ' AND ' + TLO + ' AND ' + hasSpoil + ' AND ' + G92Z + ' AND ' + ACTIVE + ']';
     m.stock = macro(wcs + ' Z0 on stock top', [
       '(SBT: work Z0 on stock top)',
-      '(Uses the thickness in ' + thk + ' Z.' + (learnOn ? ' A Z0' : ')')
+      '(Uses the thickness in ' + thk + ' Z.' + (learnOn ? ' A Z0)' : ')')
     ].concat(learnOn ? [
       '(probed some other way since, over ' + LEARN_MM + ' mm)',
       '(above the spoilboard, becomes the new)',
