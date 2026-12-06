@@ -3,7 +3,7 @@
 What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). Install or update from
 [Releases](https://github.com/tmuka/ncsender-plugin-spoilboard-toolbox/releases).
 
-## Unreleased
+## 0.5.25: Z0 on stock top runs again
 
 ### 🐛 Fixed
 - **SBT: Z0 on stock top stopped at its first line** with error:93 whenever Stock Top Learns New Stock was on (the default since 0.5.7): one of its comment lines wasn't closed, so grblHAL refused it and nothing ran. Press **Create macros** once after updating to fix the macros.
