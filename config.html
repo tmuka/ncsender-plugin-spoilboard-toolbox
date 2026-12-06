@@ -3081,7 +3081,7 @@
 
   // Unit fields (type 1/4", 6.35mm, 8mm*2 in any length or feed field):
   // the shared ncsender-unit-input library, from QuickCut.
-// BEGIN ncsender-unit-input 0.1.6 (e936509): pasted by node .scripts/sync-unit-input.mjs; edit the library, not this.
+// BEGIN ncsender-unit-input 0.1.9: pasted by node .scripts/inline.cjs; edit the library, not this.
 // Generated from src/unit-input.js by build.mjs: edit that, then npm run build.
 var NcUnitInput = (function () {
 /**
@@ -3299,6 +3299,17 @@ function roundInches(inch) {
 }
 
 /**
+ * The usual step of a field in the units shown: { step, fine }. A length
+ * steps by 1 mm or 1/16" (fine 0.1 mm or 0.005"), a feed by 100 mm/min or
+ * 5 in/min (fine 10 or 0.5), anything else by 1 (fine 0.1).
+ */
+function unitStep(kind, isImperial) {
+  if (kind === 'length') return isImperial ? { step: 0.0625, fine: 0.005 } : { step: 1, fine: 0.1 };
+  if (kind === 'feed') return isImperial ? { step: 5, fine: 0.5 } : { step: 100, fine: 10 };
+  return { step: 1, fine: 0.1 };
+}
+
+/**
  * Makes every field under `root` that has a data-unit attribute
  * ("length" or "feed") work like QuickCut's:
  * - Leaving it (or Enter) rewrites what was typed as a plain number in the
@@ -3306,8 +3317,10 @@ function roundInches(inch) {
  *   It listens for blur (not focusout, which fires after the field's own
  *   blur) in the capture phase on root, so the plugin's own blur,
  *   focusout and Enter handlers see the plain number.
- * - Up / Down step the value like Chrome DevTools: 1, Shift 10, Alt
- *   (Option) 0.1, Ctrl (Command) 0.001, in the field's units. A step never
+ * - Up / Down step the value like Chrome DevTools, in the field's units: by
+ *   its data-step, else unitStep's (1 mm or 1/16", 100 mm/min or 5 in/min),
+ *   Shift x10, Alt (Option) the fine step (0.1 mm or 0.005"), Ctrl
+ *   (Command) 0.001. A step never
  *   goes under the field's min (data-min or min): it stops at a whole
  *   minimum and doesn't move for an odd one. data-integer steps by 1 or
  *   more. Each step fires `input`, then calls opts.onStep(el).
@@ -3342,7 +3355,9 @@ function wireUnitFields(root, opts) {
     var imp = imperial();
     var current = parseUnitValue(el.value, imp, el.getAttribute('data-unit'));
     if (current == null || !isFinite(current)) current = 0;
-    var step = evt.ctrlKey || evt.metaKey ? 0.001 : (evt.shiftKey ? 10 : (evt.altKey ? 0.1 : 1));
+    var u = unitStep(el.getAttribute('data-unit'), imp), own = parseFloat(el.getAttribute('data-step'));
+    var base = own > 0 ? own : u.step;
+    var step = evt.ctrlKey || evt.metaKey ? 0.001 : (evt.shiftKey ? base * 10 : (evt.altKey ? u.fine : base));
     if (el.hasAttribute('data-integer')) step = Math.max(1, step);
     var next = current + (evt.key === 'ArrowUp' ? step : -step);
     var min = parseFloat(el.getAttribute('data-min') != null ? el.getAttribute('data-min') : el.getAttribute('min'));
@@ -3366,7 +3381,9 @@ function wireUnitFields(root, opts) {
 }
 
 // The stepper's look, as ncSender's probe dialog (ProbeStepper): the frame is
-// the field, the input inside it between the - and + buttons. ncSender's dialog
+// the field, the input inside it between the - and + buttons. The input is
+// width 0 and grows to fill the box: its own width (20 characters) would set
+// a grid column's minimum. A read-only field's buttons are hidden. ncSender's dialog
 // rules beat plugin classes, hence !important on the buttons. wireSteppers adds
 // it once to the page (opts.css false to style it yourself).
 var STEPPER_CSS = '.nc-step{display:flex;align-items:stretch;width:100%;height:36px;box-sizing:border-box;' +
@@ -3374,7 +3391,8 @@ var STEPPER_CSS = '.nc-step{display:flex;align-items:stretch;width:100%;height:3
   '.nc-step:focus-within{border-color:var(--color-accent,#1abc9c)}' +
   '.nc-step:has([aria-invalid="true"]){border-color:#d32f2f}' +
   '.nc-step.is-disabled{opacity:.55}' +
-  '.nc-step>input{flex:1 1 0;min-width:0;width:auto;height:100%;margin:0;border:0 !important;border-radius:0;' +
+  '.nc-step.is-readonly .nc-step-btn{visibility:hidden}' +
+  '.nc-step>input{flex:1 1 0;min-width:0;width:0;height:100%;margin:0;border:0 !important;border-radius:0;' +
   'background:transparent;padding:0 4px;text-align:center;box-shadow:none !important;outline:none}' +
   '.nc-step-btn{flex:0 0 34px;border:0 !important;padding:0 !important;margin:0;border-radius:0 !important;min-width:0 !important;' +
   'background:color-mix(in srgb,var(--color-text-secondary,#888) 20%,var(--color-surface,#fff)) !important;' +
@@ -3391,13 +3409,24 @@ var STEPPER_CSS = '.nc-step{display:flex;align-items:stretch;width:100%;height:3
  *     field to field;
  *   - a press steps to the next whole step (4.3 + 1 -> 5), holding repeats
  *     faster; Up / Down step too (Shift x10);
- *   - each step fires `input` on the field, the end of a press `change`.
- * Step, min and max: opts.stepOf(el, imperial) -> { step, min, max } in the
- * units shown, else the field's data-step (or step), data-min (or min) and
- * data-max (or max); step 1 when none. Typed units are read first (data-unit).
+ *   - each step fires `input` on the field; the end of a press (a release,
+ *     an arrow key, a click with no pointer) that changed the value fires
+ *     `change`, then calls opts.onCommit(el);
+ *   - a touch that turns into a scroll (pointercancel before the first
+ *     repeat) puts the value back and fires no change;
+ *   - an empty field steps from 0 (clamped to min and max), except - on a
+ *     field with data-blank-ok (or stepOf's blankOk: true), which stays blank;
+ *   - the buttons are disabled with the field, when it's read-only (hidden
+ *     too, class is-readonly), and at its limits; they're named after the
+ *     field's label ("Increase Depth"): its <label>, aria-labelledby, else
+ *     aria-label.
+ * Step, min and max: opts.stepOf(el, imperial) -> { step, min, max, blankOk }
+ * in the units shown, else the field's data-step (or step), data-min (or
+ * min) and data-max (or max); with no step, unitStep's for its data-unit
+ * (1 mm or 1/16", 100 mm/min or 5 in/min, else 1). Typed units are read first (data-unit).
  * Wire wireUnitFields too for typed units: it leaves the arrows to this.
  * Returns { refresh, unwire }: refresh() after changing a field's value,
- * disabled or limits from code (input and change events refresh by themselves).
+ * disabled, read-only, label or limits from code (input and change events refresh by themselves).
  */
 function wireSteppers(root, opts) {
   opts = opts || {};
@@ -3411,9 +3440,13 @@ function wireSteppers(root, opts) {
     return isFinite(v) ? v : null;
   }
   function spec(el) {
-    var s = (opts.stepOf && opts.stepOf(el, imperial())) ||
+    var imp = imperial(), s = (opts.stepOf && opts.stepOf(el, imp)) ||
       { step: attrNum(el, 'data-step', 'step'), min: attrNum(el, 'data-min', 'min'), max: attrNum(el, 'data-max', 'max') };
-    return { step: s.step > 0 ? s.step : 1, min: s.min == null ? -Infinity : s.min, max: s.max == null ? Infinity : s.max };
+    return {
+      step: s.step > 0 ? s.step : unitStep(el.getAttribute('data-unit'), imp).step,
+      min: s.min == null ? -Infinity : s.min, max: s.max == null ? Infinity : s.max,
+      blankOk: !!s.blankOk || el.hasAttribute('data-blank-ok')
+    };
   }
   function valueOf(el) {
     var t = el.value.trim();
@@ -3431,8 +3464,9 @@ function wireSteppers(root, opts) {
   function bump(el, dir, times) {
     if (el.disabled || el.readOnly) return false;
     var s = spec(el), step = s.step * (times || 1), cur = valueOf(el);
-    var next = cur == null ? (dir > 0 ? Math.max(step, s.min) : s.min) :
-      (dir > 0 ? Math.floor(cur / step + 1e-6) + 1 : Math.ceil(cur / step - 1e-6) - 1) * step;
+    if (cur == null && dir < 0 && s.blankOk) return false; // blank means something
+    if (cur == null) cur = 0; // an empty field steps from 0, not from its minimum
+    var next = (dir > 0 ? Math.floor(cur / step + 1e-6) + 1 : Math.ceil(cur / step - 1e-6) - 1) * step;
     if (!isFinite(next)) return false;
     next = Math.min(s.max, Math.max(s.min, next));
     var text = String(Number(next.toFixed(decimals(s.step) + 2)));
@@ -3441,41 +3475,92 @@ function wireSteppers(root, opts) {
     fire(el, 'input');
     return true;
   }
-  function refresh(box) {
-    var el = box.input, s = spec(el), v = valueOf(el);
-    box.minus.disabled = el.disabled || (v != null && v <= s.min + 1e-9);
-    box.plus.disabled = el.disabled || (v != null && v >= s.max - 1e-9);
-    box.el.classList.toggle('is-disabled', !!el.disabled);
+  // Text of a node, leaving out the stepper box (a <label> may wrap it) and
+  // controls in it (a menu's every option, a button's text).
+  function textOf(n, skip) {
+    if (n === skip || /^(SELECT|BUTTON|TEXTAREA|INPUT)$/.test(n.tagName)) return '';
+    if (n.nodeType === 3) return n.nodeValue;
+    var t = '';
+    for (var c = n.firstChild; c; c = c.nextSibling) t += textOf(c, skip);
+    return t;
   }
-  var timer = null, held = null;
+  function nameOf(box) {
+    var el = box.input, t = '';
+    // A <label> wrapping the field labels the - button once the box is in
+    // it (its first labelable descendant): the label around is read too.
+    var lab = el.labels && el.labels.length ? el.labels[0] : box.el.closest && box.el.closest('label');
+    if (lab) t = textOf(lab, box.el);
+    var ids = !t.trim() && el.getAttribute('aria-labelledby');
+    if (ids) {
+      t = ids.split(/\s+/).map(function (id) {
+        var n = id && doc.getElementById(id);
+        return n ? textOf(n, box.el) : '';
+      }).join(' ');
+    }
+    if (!t.trim()) t = el.getAttribute('aria-label') || '';
+    return t.replace(/\s+/g, ' ').trim() || 'value';
+  }
+  function label(b, text) {
+    if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text);
+  }
+  function refresh(box) {
+    var el = box.input, s = spec(el), v = valueOf(el), off = el.disabled || el.readOnly, name = (opts.nameOf && opts.nameOf(el)) || nameOf(box);
+    box.minus.disabled = off || (v != null ? v <= s.min + 1e-9 : s.blankOk);
+    box.plus.disabled = off || (v != null && v >= s.max - 1e-9);
+    box.el.classList.toggle('is-disabled', !!el.disabled);
+    box.el.classList.toggle('is-readonly', !!el.readOnly);
+    label(box.minus, 'Decrease ' + name);
+    label(box.plus, 'Increase ' + name);
+  }
+  // held: the field being pressed; start: its text at the press; repeated:
+  // whether the hold has stepped again since.
+  var timer = null, held = null, start = null, repeated = false;
+  // The end of a press: change and onCommit, when the value moved.
+  function commit(el) {
+    fire(el, 'change');
+    if (opts.onCommit) opts.onCommit(el);
+  }
   function release() {
     if (timer) { clearTimeout(timer); timer = null; }
-    if (held) { var el = held; held = null; fire(el, 'change'); }
+    if (held) { var el = held; held = null; if (el.value !== start) commit(el); }
+  }
+  // The browser cancels the press when the touch turns into a scroll: a scroll
+  // never steps, so the first step is taken back and no change fires.
+  function cancel() {
+    if (held && !repeated) {
+      var el = held;
+      if (timer) { clearTimeout(timer); timer = null; }
+      held = null;
+      if (el.value !== start) { el.value = start; fire(el, 'input'); }
+      return;
+    }
+    release();
   }
   function button(text, dir, el) {
     var b = doc.createElement('button');
     b.type = 'button'; b.className = 'nc-step-btn'; b.textContent = text; b.tabIndex = -1;
-    b.setAttribute('aria-label', (dir > 0 ? 'Increase ' : 'Decrease ') + (el.getAttribute('aria-label') || el.id || 'value'));
     b.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || b.disabled) return;
-      e.preventDefault(); release(); held = el; bump(el, dir);
+      e.preventDefault(); release(); held = el; start = el.value; repeated = false; bump(el, dir);
       var delay = 400;
       var again = function () {
+        repeated = true;
         if (!bump(el, dir)) return release();
         delay = Math.max(50, delay * 0.8); timer = setTimeout(again, delay);
       };
       timer = setTimeout(again, delay);
     });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (t) { b.addEventListener(t, release); });
+    b.addEventListener('pointerup', release); b.addEventListener('pointerleave', release);
+    b.addEventListener('pointercancel', cancel);
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     // A click with no pointer press (a screen reader, a keyboard on the button): one step.
-    b.addEventListener('click', function (e) { if (e.detail === 0 && bump(el, dir)) fire(el, 'change'); });
+    b.addEventListener('click', function (e) { if (e.detail === 0 && !b.disabled && bump(el, dir)) commit(el); });
     return b;
   }
   function onKey(e) {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
-    if (bump(e.target, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey ? 10 : 1)) fire(e.target, 'change');
+    if (bump(e.target, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey ? 10 : 1)) commit(e.target);
   }
   if (opts.css !== false && doc.head && !doc.getElementById('nc-step-css')) {
     var style = doc.createElement('style');
@@ -3494,13 +3579,21 @@ function wireSteppers(root, opts) {
   });
   // Disabled and at-the-limit states follow the fields, however they change.
   function sync() { boxes.forEach(refresh); }
-  root.addEventListener('input', sync); root.addEventListener('change', sync);
+  // Typing in a field refreshes its own buttons only: refreshing every box
+  // reads every label, on each key (slow with a hundred fields on a Pi).
+  // A change, or input from anything else, refreshes them all.
+  function onInput(e) {
+    var t = e && e.target;
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].input === t) { refresh(boxes[i]); return; }
+    sync();
+  }
+  root.addEventListener('input', onInput); root.addEventListener('change', sync);
   sync();
   return {
     refresh: sync,
     unwire: function () {
       release();
-      root.removeEventListener('input', sync); root.removeEventListener('change', sync);
+      root.removeEventListener('input', onInput); root.removeEventListener('change', sync);
       boxes.forEach(function (box) {
         box.input.removeEventListener('keydown', onKey);
         box.el.parentNode.insertBefore(box.input, box.el);
@@ -3511,7 +3604,7 @@ function wireSteppers(root, opts) {
   };
 }
 
-return { MM_PER_INCH: MM_PER_INCH, parseUnitValue: parseUnitValue, unitValueProblem: unitValueProblem, unitMmPer: unitMmPer, parseUnitMath: parseUnitMath, parseUnitQuantity: parseUnitQuantity, roundDisplay: roundDisplay, mmToDisplay: mmToDisplay, displayToMm: displayToMm, formatMm: formatMm, textToMm: textToMm, roundInches: roundInches, wireUnitFields: wireUnitFields, STEPPER_CSS: STEPPER_CSS, wireSteppers: wireSteppers };
+return { MM_PER_INCH: MM_PER_INCH, parseUnitValue: parseUnitValue, unitValueProblem: unitValueProblem, unitMmPer: unitMmPer, parseUnitMath: parseUnitMath, parseUnitQuantity: parseUnitQuantity, roundDisplay: roundDisplay, mmToDisplay: mmToDisplay, displayToMm: displayToMm, formatMm: formatMm, textToMm: textToMm, roundInches: roundInches, unitStep: unitStep, wireUnitFields: wireUnitFields, STEPPER_CSS: STEPPER_CSS, wireSteppers: wireSteppers };
 })();
 if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
 // END ncsender-unit-input
@@ -3574,40 +3667,120 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     return holeDiaMm <= 2 * bitMm ? 'helix' : 'clear';
   }
 
-  // Starting speeds and feeds by material, as ncCAM's (src/core/tools.js),
-  // with HDPE and acrylic apart (thin chips melt HDPE), polycarbonate
-  // between the two (tough, but softens with heat), and a bigger chip
-  // for aluminum (a thin one rubs and welds to the edge):
-  // the chip each tooth takes grows with the bit up to a cap; feed = RPM x
-  // flutes x chip; plunge 30% of the feed; depth per pass and stepover a
-  // share of the bit. limits: the machine's max feed ($110/$111), max Z rate
-  // for the plunge ($112) and spindle range ($30/$31). As QuickCut's:
-  // style 'conservative' slows the feed x0.75, even when the machine's max
-  // holds it, except where a thin chip melts or rubs (keepChip);
-  // 'aggressive' speeds it x1.25, up to the material's chip limit and the
-  // machine's max. Depth per pass and stepover x0.75 / x1.2. RPM stays.
-  var MATERIALS = {
-    softwood: { rpm: 18000, chip: 0.012, maxChip: 0.25, stepdown: 0.5, stepover: 0.45 },
-    hardwood: { rpm: 18000, chip: 0.009, maxChip: 0.2, stepdown: 0.35, stepover: 0.4 },
-    mdf: { rpm: 18000, chip: 0.012, maxChip: 0.25, stepdown: 0.5, stepover: 0.45 },
-    hdpe: { rpm: 15000, chip: 0.02, maxChip: 0.25, stepdown: 0.3, stepover: 0.4, keepChip: true },
-    acrylic: { rpm: 16000, chip: 0.015, maxChip: 0.2, stepdown: 0.3, stepover: 0.4, keepChip: true },
-    polycarbonate: { rpm: 16000, chip: 0.018, maxChip: 0.22, stepdown: 0.3, stepover: 0.4, keepChip: true },
-    aluminum: { rpm: 18000, chip: 0.0045, maxChip: 0.06, stepdown: 0.1, stepover: 0.25, keepChip: true },
-    foam: { rpm: 12000, chip: 0.02, maxChip: 0.4, stepdown: 1, stepover: 0.6 }
-  };
-  function startingFeeds(bitMm, flutes, material, limits, style) {
-    var m = MATERIALS[material] || MATERIALS.mdf, L = limits || {};
-    var S = { conservative: { chip: 0.75, cut: 0.75 }, aggressive: { chip: 1.25, cut: 1.2 } }[style] || { chip: 1, cut: 1 };
-    var rpm = Math.round(Math.min(L.maxRpm || 24000, Math.max(L.minRpm || 0, m.rpm)));
-    var maxFeed = Math.min(L.maxFeed || 4000, 4000), perRev = rpm * (flutes || 2);
-    var avg = Math.min(maxFeed, perRev * Math.min(m.maxChip, m.chip * bitMm));
-    var raw = S.chip < 1 ? avg * (m.keepChip ? 1 : S.chip) : perRev * Math.min(m.maxChip, m.chip * bitMm * S.chip);
-    var exact = Math.min(maxFeed, Math.max(150, raw)), feed = Math.round(exact);
-    return { rpm: rpm, chipMm: exact / perRev, feedMm: feed, capped: raw > maxFeed,
-             plungeMm: Math.round(Math.min(L.maxPlunge || Infinity, Math.max(60, feed * 0.3))),
-             stepMm: Math.max(0.05, bitMm * m.stepdown * S.cut), stepoverPct: Math.round(Math.min(0.9, m.stepover * S.cut) * 100) };
+  // Starting speeds and feeds by material: the shared ncsender-feeds
+  // library (from QuickCut's lib/starting-feeds.cjs, which followed ncCAM's
+  // src/core/tools.js), so the plugins start from the same numbers. The chip
+  // each tooth takes grows with the bit up to a cap; feed = RPM x flutes x
+  // chip, starting at most 4000 mm/min, the spindle slowed for big bits and
+  // sped up for small ones so the chip stays the material's; plunge 30% of
+  // the feed within $112; depth per pass and stepover a share of the bit.
+  // limits: the machine's max feed ($110/$111), max Z rate ($112) and
+  // spindle range ($30/$31). style: 'conservative' / 'aggressive' as
+  // QuickCut's (the library's README).
+// BEGIN ncsender-feeds 0.2.0: pasted by node .scripts/inline.cjs; edit the library, not this.
+// Generated from src/feeds.js by build.mjs: edit that, then npm run build.
+var NcFeeds = (function () {
+// Starting speeds and feeds for ncSender plugins, by material: the chip
+// each tooth takes grows with the bit up to a cap; feed = RPM x flutes x
+// chip. From QuickCut's lib/starting-feeds.cjs (which followed ncCAM's
+// src/core/tools.js), so every plugin starts from the same numbers.
+//
+// Plain ES5 on purpose: build.mjs pastes it into dist/ for plugins whose
+// config.html can't load modules.
+
+// rpm: the starting spindle speed. chip: mm per tooth per mm of bit
+// diameter, up to maxChip. minChip: the least chip a deep pass may ease to
+// (a thinner one rubs and burns). stepdown, stepover: shares of the bit's
+// diameter. ramp: a ramp-in angle in degrees. wood: compression bits apply.
+// keepChip: a thinner chip melts or rubs, so Conservative keeps it.
+var MATERIALS = {
+  softwood: { name: 'Softwood', note: 'Pine, cedar', rpm: 18000, chip: 0.012, maxChip: 0.25, minChip: 0.05, stepdown: 0.5, stepover: 0.45, ramp: 5, wood: true },
+  hardwood: { name: 'Hardwood', note: 'Oak, maple, walnut', rpm: 18000, chip: 0.009, maxChip: 0.2, minChip: 0.05, stepdown: 0.35, stepover: 0.4, ramp: 4, wood: true },
+  mdf: { name: 'MDF / Plywood', note: 'Sheet goods', rpm: 18000, chip: 0.012, maxChip: 0.25, minChip: 0.05, stepdown: 0.5, stepover: 0.45, ramp: 5, wood: true },
+  hdpe: { name: 'HDPE', note: 'Cutting boards, UHMW', rpm: 15000, chip: 0.02, maxChip: 0.25, stepdown: 0.3, stepover: 0.4, ramp: 3, keepChip: true },
+  acrylic: { name: 'Acrylic', note: 'Cast or extruded', rpm: 16000, chip: 0.015, maxChip: 0.2, stepdown: 0.3, stepover: 0.4, ramp: 3, keepChip: true },
+  polycarbonate: { name: 'Polycarbonate', note: 'Lexan', rpm: 16000, chip: 0.018, maxChip: 0.22, stepdown: 0.3, stepover: 0.4, ramp: 3, keepChip: true },
+  aluminum: { name: 'Aluminum', note: '6061', rpm: 18000, chip: 0.0045, maxChip: 0.06, stepdown: 0.1, stepover: 0.25, ramp: 2, keepChip: true },
+  foam: { name: 'Foam', note: 'Tooling board', rpm: 12000, chip: 0.02, maxChip: 0.4, minChip: 0.05, stepdown: 1, stepover: 0.6, ramp: 10 }
+};
+
+function startingFeeds(bitMm, flutes, material, limits, style, deep) {
+  // By material (MATERIALS): the chip each tooth takes grows with the bit
+  // up to a cap; feed = RPM x flutes x chip; plunge 30% of the feed; depth per pass and stepover a
+  // share of the bit. HDPE takes a thick chip (a thin one melts it),
+  // polycarbonate one between it and acrylic's, aluminum a small one.
+  // limits: the machine's max feed ($110/$111), max Z rate for the plunge ($112) and
+  // spindle range ($30/$31), when known.
+  // style: 'conservative' slows the feed x0.75, even when the machine's max holds it,
+  // except where a thin chip melts or rubs (keepChip); 'aggressive' speeds it x1.25, up
+  // to the material's chip limit and the machine's max. Depth per pass and stepover
+  // x0.75 / x1.2. 'average' (or none) leaves them as is. RPM stays.
+  // deep (optional): { depthMm: Total Depth, stepMm: a Depth of Cut typed by
+  // hand, compression: a compression bit, fluteMm: its flute length, which
+  // no pass goes deeper than }. In
+  // wood (sheet goods are what it's for), a compression bit cuts in the
+  // fewest equal passes no deeper than its flutes or 3x its diameter, 2x
+  // under 6 mm and 1x under 3 mm, where a long pass snaps it, and 1x from
+  // 9.5 mm (3/8") unless Aggressive, where a full-depth pass asks more of
+  // the spindle and the machine than most hobby ones have (its down-cut
+  // top only cleans the face once a pass is past its up-cut tip). A pass
+  // deeper than the bit is wide
+  // loads and bends it: the chip comes down a little, to 87.5% at 2x and
+  // 75% at 3x and past (in wood, heat from a thin chip matters more than
+  // the bend), but not under the material's least chip (minChip, mm, by
+  // the style: a thinner one rubs and burns), nor where a thin chip melts
+  // (keepChip).
+  var m = MATERIALS[material] || MATERIALS.mdf, L = limits || {};
+  var S = { conservative: { chip: 0.75, cut: 0.75 }, aggressive: { chip: 1.25, cut: 1.2 } }[style] || { chip: 1, cut: 1 };
+  var rpm = Math.round(Math.min(L.maxRpm || 24000, Math.max(L.minRpm || 0, m.rpm)));
+  // The feed starts at most 4000 mm/min (or the machine's max, if less).
+  // A bit whose chip needs more at that RPM turns slower instead, so the
+  // chip stays the material's (a thin chip rubs and burns), down to
+  // 12000 RPM or the spindle's minimum (below it a hobby
+  // spindle's torque falls off); one that still needs more there,
+  // a surfacing bit, say, gets it, up to the machine's max feed ($110).
+  var d = bitMm > 0 ? bitMm : 0, cut = Math.min(m.maxChip, m.chip * d), n = flutes >= 1 ? flutes : 2;
+  var startFeed = Math.min(L.maxFeed || 4000, 4000), slowest = Math.min(rpm, Math.max(L.minRpm || 0, 12000));
+  var rpmLowered = rpm * n * cut > startFeed && rpm > slowest;
+  if (rpmLowered) rpm = Math.max(slowest, Math.round(startFeed / (n * cut) / 100) * 100);
+  var maxFeed = rpm <= slowest && rpm * n * cut > startFeed ? Math.max(startFeed, L.maxFeed || 0) : startFeed;
+  // A small bit whose chip makes less than 150 mm/min turns faster
+  // instead, up to the spindle's max, so the chip stays the material's.
+  // The feed is never raised past the chip: a heavier chip snaps a small
+  // bit, so at the spindle's max the feed may stay under 150.
+  // Not past the machine's max feed, nor for a bit already slowed for it.
+  var top = Math.floor(L.maxRpm || 24000), aim = Math.min(150, startFeed);
+  var rpmRaised = !rpmLowered && cut > 0 && rpm * n * cut < aim && rpm < top;
+  if (rpmRaised) rpm = Math.min(top, Math.ceil(aim / (n * cut) / 100) * 100);
+  var perRev = rpm * n;
+  var avg = Math.min(maxFeed, perRev * cut);
+  var raw = S.chip < 1 ? avg * (m.keepChip ? 1 : S.chip) : perRev * Math.min(m.maxChip, m.chip * d * S.chip);
+  var D = deep || {}, step = Math.max(0.05, bitMm * m.stepdown * S.cut), passes = 0;
+  if (D.compression && m.wood && D.depthMm > 0 && bitMm > 0) {
+    var times = bitMm >= 9.5 && style !== 'aggressive' ? 1 : bitMm >= 6 ? 3 : bitMm >= 3 ? 2 : 1;
+    var most = Math.min(D.fluteMm > 0 ? D.fluteMm : Infinity, times * bitMm);
+    passes = Math.max(1, Math.ceil(D.depthMm / most - 1e-9));
+    step = D.depthMm / passes;
   }
+  // No pass deeper than the flutes, when the tool table gives them.
+  if (D.fluteMm > 0) step = Math.min(step, D.fluteMm);
+  var pass = D.stepMm > 0 ? D.stepMm : step, ratio = bitMm > 0 ? pass / bitMm : 0;
+  // deepChip: how much the deep pass took off the feed, after the caps.
+  var shallow = Math.min(maxFeed, raw);
+  if (!m.keepChip && ratio > 1 && raw > 0) {
+    var eased = raw * Math.max(0.75, 1 - 0.125 * (ratio - 1)), least = Math.min(raw, perRev * (m.minChip || 0) * S.chip);
+    raw = Math.max(eased, least);
+  }
+  var exact = Math.min(maxFeed, raw), feed = Math.round(exact), deepChip = shallow > 0 ? exact / shallow : 1;
+  return { rpm: rpm, chipMm: exact / perRev, feedMm: feed, capped: raw > maxFeed, maxFeedMm: maxFeed, rpmLowered: rpmLowered, rpmRaised: rpmRaised, deepChip: deepChip, passes: passes,
+           plungeMm: Math.round(Math.min(L.maxPlunge || Infinity, startFeed * 0.3, Math.max(feed * 0.3, Math.min(60, feed * 0.5)))), stepMm: step, stepoverPct: Math.round(Math.min(0.9, m.stepover * S.cut) * 100) };
+}
+
+return { MATERIALS: MATERIALS, startingFeeds: startingFeeds };
+})();
+if (typeof window !== 'undefined') window.NcFeeds = NcFeeds;
+// END ncsender-feeds
+  var MATERIALS = NcFeeds.MATERIALS, startingFeeds = NcFeeds.startingFeeds;
 
   // The holes to cut: the XY0 Picker's, less suppressed, hidden and
   // blocked ones (in a keepout zone or an Exclude Picks area) and points
@@ -6027,7 +6200,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   var NO_STEP = ['mw-block', 'mw-stock', 'mw-hole-dia', 'mw-hole-pin', 'mw-ins-dia', 'mw-hole-sx', 'mw-hole-sy', 'mw-hole-ix', 'mw-hole-iy', 'mw-cut-bit', 'mw-thr-mill'];
   var STEPPERS = null;
   function stepOf(el, imp) {
-    var id = el.id, o = /^mw-lab-(offx|offy|yoffx|yoffy)$/.test(id) ? {} : { min: 0 };
+    // blankOk: - on a blank field leaves it blank (blank means something there).
+    var id = el.id, o = /^mw-lab-(offx|offy|yoffx|yoffy)$/.test(id) ? { blankOk: true } : { min: 0, blankOk: true };
     // Feeds: never 0; the probe feed by 1 in/min or 10 mm/min, up to 20 in/min or 500 mm/min.
     if (id === 'mw-feed') { o.step = imp ? 1 : 10; o.min = o.step; o.max = imp ? 20 : 500; }
     else if (el.getAttribute('data-unit') === 'feed') { o.step = imp ? 5 : 50; o.min = o.step; }
@@ -6036,15 +6210,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   }
   function wireStepButtons() {
     if (!window.NcUnitInput || !NcUnitInput.wireSteppers) return;
-    // Not on measured values (a stray tap would move what they measure), and
-    // - on a blank field leaves it blank (blank means something there).
-    var keep = function(e) {
-      var box = e.target.closest && e.target.closest('.nc-step'), inp = box && box.querySelector('input');
-      if (!inp || inp.value.trim()) return;
-      if ((e.type === 'pointerdown' && e.target.classList.contains('nc-step-btn') && e.target === box.firstChild) || (e.type === 'keydown' && e.key === 'ArrowDown' && e.target === inp)) { e.stopImmediatePropagation(); e.preventDefault(); }
-    };
-    ROOT.addEventListener('pointerdown', keep, true);
-    ROOT.addEventListener('keydown', keep, true);
+    // Not on measured values (a stray tap would move what they measure).
     STEPPERS = NcUnitInput.wireSteppers(ROOT, { selector: 'input[data-unit]' + NO_STEP.map(function(id) { return ':not(#' + id + ')'; }).join(''), imperial: function() { return state.imperial; }, stepOf: stepOf });
   }
   function refreshSteppers() { if (STEPPERS) STEPPERS.refresh(); }
@@ -7385,6 +7551,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     holes.thickAuto = !!on;
     $('mw-stock-tauto').checked = !!on;
     $('mw-stock-t').readOnly = !!on;
+    refreshSteppers(); // its - + hide while it follows Z0
     if (on && !loading) autoThick(); else if (!on && holes.thickFrom === 'z0') holes.thickFrom = 'typed';
   }
   // Follows the work offset picked in the menu (the one Set Z0 sets), and
@@ -10012,8 +10179,9 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   function sameValues(a, b) { return !!a && !!b && a.every(function(v, i) { return v === b[i]; }); }
   function showStartingFeeds() {
     var f = feedsNow(), k = state.imperial ? MM_PER_INCH : 1, fu = state.imperial ? ' in/min' : ' mm/min';
-    $('mw-cut-feeds-note').textContent = !f ? '' : f.rpm + ' RPM, ' + shown(f.chipMm) + ' ' + unitName() + ' a tooth: ' +
-      +(f.feedMm / k).toFixed(state.imperial ? 1 : 0) + fu + (f.capped ? (state.rapidMmMin && state.rapidMmMin < 4000 ? ' (the machine\u2019s max)' :
+    $('mw-cut-feeds-note').textContent = !f ? '' : f.rpm + ' RPM' + (f.rpmLowered ? ' (slowed for the big bit, so the chip stays)' : f.rpmRaised ? ' (sped up for the small bit, so the chip stays)' : '') +
+      ', ' + shown(f.chipMm) + ' ' + unitName() + ' a tooth: ' +
+      +(f.feedMm / k).toFixed(state.imperial ? 1 : 0) + fu + (f.capped ? (state.rapidMmMin && f.maxFeedMm >= state.rapidMmMin ? ' (the machine\u2019s max)' :
         ' (the starting limit' + ($('mw-cut-feeds-style').value === 'aggressive' ? '; Aggressive still deepens the passes)' : ')')) : '') + ', plunge ' + +(f.plungeMm / k).toFixed(state.imperial ? 1 : 0) +
       ', ' + shown(f.stepMm) + ' ' + unitName() + ' a pass, stepover ' + f.stepoverPct + '%' +
       ($('mw-cut-mat').value === 'aluminum' ? '. Aluminum: a 1-flute bit, air or mist, and spiral in rather than plunge.' : '');
