@@ -3,6 +3,11 @@
 What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). Install or update from
 [Releases](https://github.com/tmuka/ncsender-plugin-spoilboard-toolbox/releases).
 
+## Unreleased
+
+### 🔧 Better
+- **Starting feeds from the shared ncsender-feeds library (0.2.0)**, the same numbers QuickCut and Chipload Test give: a big bit slows the spindle (down to 12000 RPM or your spindle's minimum) so the chip stays the material's, rather than thinning the chip at 4000 mm/min, and a surfacing-size bit then gets more feed up to your machine's max; a tiny bit speeds the spindle up instead of taking a thinner chip; the note says when it did either. Unit fields on ncsender-unit-input 0.1.9: a touch scroll that starts on - or + no longer changes the value, the buttons are named after their field for screen readers, Thick's - + hide while it follows Z0, and Up / Down on Bit Diameter step 1/16" (or 1 mm) instead of a whole inch.
+
 ## 0.5.25: Z0 on stock top runs again
 
 ### 🐛 Fixed

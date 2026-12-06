@@ -27,6 +27,7 @@ Stock top is `spoilboard + thickness`, with the thickness typed or measured by p
 | `tests/pure.test.cjs` | Runs the pure block of `config.html` directly, plus a small grblHAL expression simulator that executes the generated `G10` lines. |
 | `manifest.json` | Plugin id, version, tool-menu entry (`clientOnly: true`). |
 | `icon.svg`, `icon.png` | The plugin icon (Plugins panel, tool menu, registry): the hole grid with X0 Y0 on ncSender's green. Edit the SVG and re-render the 512 px PNG. |
+| `.scripts/inline.cjs` | Pastes the pinned shared libraries (ncsender-unit-input, ncsender-feeds) from `node_modules` into `config.html`. |
 | `.scripts/build.sh` | `dist/<id>_v<version>.zip` from the committed files (`git archive`), under a `<id>/` folder as the Plugin Manager expects; tests, scripts, `docs/` (README images) and this file left out. |
 | `README.md` | User guide: the wizard steps, how the macros work, units, requirements. |
 | `docs/` | README images (not in the zip). The feature diagrams are hand-written SVGs (`*.svg`) rendered to the PNGs the README shows; edit the SVG and re-render at 1200 px wide with headless Chrome. `spoilboard-tab.png` and `xy0-picker.png` are screenshots from the local harness (1500 × 1000, scale 1.4, ncSender's units set to metric, the dialog cropped; a custom `api` handler must pass the other GETs through to the Pi). |
@@ -284,10 +285,13 @@ Each change came with tests first or alongside, then a browser check of the UI, 
     stored height may be stale.
   - If proposed upstream, Spoilboard Toolbox is the working prototype.
 
-- **Unit fields come from the shared [ncsender-unit-input](https://github.com/tmuka/ncsender-unit-input) library**
-  (`parseUnitValue`, `wireUnitFields`; from QuickCut), pasted into config.html between its BEGIN/END lines
-  since ncSender serves only config.html: change the library, then `node .scripts/sync-unit-input.mjs`; a test
-  fails when the copy differs from `../ncsender-unit-input/dist`. Still an idea: ncSender itself providing it.
+- **Shared libraries, pasted in:** [ncsender-unit-input](https://github.com/tmuka/ncsender-unit-input) (`parseUnitValue`
+  with math, `wireUnitFields`, `wireSteppers`; from QuickCut and this plugin) and
+  [ncsender-feeds](https://github.com/tmuka/ncsender-feeds) (`startingFeeds`, `MATERIALS`) are dev dependencies pinned
+  to a release tag in `package.json`. ncSender serves only config.html, so `node .scripts/inline.cjs` pastes their
+  browser builds between their `// BEGIN <lib>` / `// END <lib>` lines; to update one, change the tag, `npm install`,
+  then run it. A test (`inline.cjs --check`) fails when a copy differs from `node_modules`, so `npm install` before
+  `npm test` (CI runs `npm ci`). Still an idea: ncSender itself providing them.
 
 - **Idea, planned only: machine labels onto the spoilboard** (V-bit or laser), so the holes the map
   names can be found on the bed.
@@ -318,10 +322,9 @@ Each change came with tests first or alongside, then a browser check of the UI, 
 
 - Commits use the author's GitHub noreply address; check `git config user.email` before committing on a
   new machine.
-- **Starting feeds come from ncCAM.** The tool-aware material selector (`MATERIALS` and `startingFeeds`
-  in `config.html`) uses [ncCAM](https://github.com/siganberg/ncsender-plugin-nccam)'s formula from
-  `src/core/tools.js`: the chip each tooth takes grows with the bit up to a cap per material, and feed =
-  RPM x flutes x chip. QuickCut has the same table (`lib/starting-feeds.cjs`). Change a material in all
-  three rather than inventing a new formula, and credit ncCAM when it's reused elsewhere.
+- **Starting feeds come from ncsender-feeds** (`startingFeeds`, `MATERIALS`, from QuickCut's copy of
+  [ncCAM](https://github.com/siganberg/ncsender-plugin-nccam)'s formula in `src/core/tools.js`): the chip each tooth
+  takes grows with the bit up to a cap per material, and feed = RPM x flutes x chip. Change a material or a rule in the
+  library, not here, and credit ncCAM when it's reused elsewhere.
 - Keep `README.md` in step with any change to what the macros do. The comment block above `buildMacros`
   explains the reasoning; keep it current too.

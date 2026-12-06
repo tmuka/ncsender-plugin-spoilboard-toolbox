@@ -638,12 +638,17 @@ the plugin reminds you to re-record the spoilboard height.
   acrylic, polycarbonate, aluminum, foam), the bit's flutes and how hard to push, and the starting numbers go
   straight into RPM, Feed, Plunge, Depth per Pass and Stepover: [ncCAM](https://github.com/siganberg/ncsender-plugin-nccam)'s formula (the chip each tooth takes grows with the bit, up
   to a cap), within your machine's max feed (`$110`/`$111`), Z rate (`$112`, for Plunge) and spindle range (`$30`/`$31`).
+  The numbers come from the shared [ncsender-feeds](https://github.com/tmuka/ncsender-feeds) library, so QuickCut,
+  Chipload Test and the other plugins start from the same ones.
   - **Average** is the formula as it is. **Conservative**, for a light machine, a long bit or a first try: Feed and Plunge
     ×0.75, Depth per Pass and Stepover ×0.75; on plastics and aluminum the feed stays, since a thinner chip melts or rubs.
     **Aggressive**, for a rigid machine: Feed and Plunge ×1.25 (up to the material's chip limit and the machine's max),
     Depth per Pass and Stepover ×1.2. The same as QuickCut's.
   - A new Bit Diameter (typed, or from the tool table) updates them too, unless you've typed your own numbers since.
-  - Starting feeds stop at 4000 mm/min (157 in/min), or the machine's max if lower. A start: listen, look at the chips,
+  - Starting feeds start at most at 4000 mm/min (157 in/min), or the machine's max if lower. A big bit whose chip
+    needs more turns the spindle slower instead (down to 12000 RPM, or your spindle's minimum), so the chip stays the
+    material's; one that still needs more there (a surfacing bit) gets more feed, up to the machine's max. A tiny bit
+    turns the spindle faster (up to its max) rather than taking a thinner chip. A start: listen, look at the chips,
     and adjust.
 - **The picture** under Holes shows one hole in the board (or the stock on top) with your numbers: how deep it
   goes, what's left under it, a step for every Depth per Pass, and how it'll be cut.

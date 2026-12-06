@@ -1839,7 +1839,9 @@ test('startingFeeds: ncCAM\'s formula, within the machine\'s limits', () => {
   assert.equal(f.plungeMm, 823);
   assert.ok(Math.abs(f.stepMm - 3.175) < 1e-9);
   assert.equal(f.stepoverPct, 45);
-  const capped = startingFeeds(6.35, 2, 'mdf', { maxFeed: 2000 });
+  const slowed = startingFeeds(6.35, 2, 'mdf', { maxFeed: 2000 });
+  assert.equal(slowed.rpm, 13100, 'the spindle slows to keep the chip'); assert.equal(slowed.feedMm, 1996);
+  const capped = startingFeeds(6.35, 2, 'mdf', { maxFeed: 2000, minRpm: 18000 });
   assert.equal(capped.feedMm, 2000); assert.equal(capped.capped, true);
   assert.equal(startingFeeds(6.35, 2, 'mdf', { maxRpm: 12000 }).rpm, 12000);
   const al = startingFeeds(6.35, 2, 'aluminum', {});
@@ -1848,19 +1850,18 @@ test('startingFeeds: ncCAM\'s formula, within the machine\'s limits', () => {
   assert.equal(startingFeeds(4, 2, 'nope', {}).rpm, 18000, 'unknown is MDF');
 });
 
-test('startingFeeds: Conservative / Aggressive, the Z rate, and the same numbers as QuickCut', (t) => {
+test('startingFeeds: Conservative / Aggressive, the Z rate, and the library\'s spindle rules', () => {
   const avg = startingFeeds(6.35, 2, 'hardwood', {}), con = startingFeeds(6.35, 2, 'hardwood', {}, 'conservative'), agg = startingFeeds(6.35, 2, 'hardwood', {}, 'aggressive');
   assert.ok(Math.abs(con.feedMm - avg.feedMm * 0.75) <= 1 && Math.abs(agg.feedMm - avg.feedMm * 1.25) <= 1);
   assert.ok(Math.abs(agg.stepMm - avg.stepMm * 1.2) < 1e-9 && Math.abs(con.stepMm - avg.stepMm * 0.75) < 1e-9);
   assert.equal(startingFeeds(6.35, 2, 'acrylic', {}, 'conservative').feedMm, startingFeeds(6.35, 2, 'acrylic', {}).feedMm, 'plastics keep the chip');
   assert.equal(startingFeeds(6.35, 2, 'mdf', { maxPlunge: 500 }).plungeMm, 500);
-  const qc = path.join(__dirname, '..', '..', 'ncsender-plugin-quickcut', 'lib', 'starting-feeds.cjs');
-  if (!fs.existsSync(qc)) { t.skip('no QuickCut checkout beside this one'); return; }
-  const other = require(qc).startingFeeds;
-  for (const m of ['mdf', 'softwood', 'hardwood', 'hdpe', 'acrylic', 'polycarbonate', 'aluminum', 'foam'])
-    for (const bit of [1, 3.175, 6.35, 12.7]) for (const fl of [1, 2, 3, 4]) for (const st of ['conservative', 'average', 'aggressive'])
-      for (const L of [{}, { maxFeed: 2000, maxPlunge: 400, maxRpm: 16000 }])
-        assert.deepEqual(startingFeeds(bit, fl, m, L, st), other(bit, fl, m, L, st), m + ' ' + bit + ' ' + fl + ' ' + st);
+  // ncsender-feeds 0.2.0: a big bit slows the spindle (to 12000 or $31) to keep
+  // the chip, then gets more feed up to $110; a tiny one speeds it up.
+  const big = startingFeeds(25.4, 2, 'mdf', { maxFeed: 10000, maxRpm: 24000, minRpm: 7500 });
+  assert.equal(big.rpm, 12000); assert.equal(big.rpmLowered, true); assert.equal(big.feedMm, 6000);
+  const tiny = startingFeeds(0.5, 2, 'aluminum', {});
+  assert.equal(tiny.rpmRaised, true); assert.equal(tiny.rpm, 24000);
 });
 
 test('stockOnPins: an L of pins gives the stock corner a pin radius off each line', () => {
@@ -2350,13 +2351,13 @@ test('Z0 on stock top learns a new stock from a Z0 set some other way', () => {
   }
 });
 
-test('the ncsender-unit-input copy in config.html matches the library', (t) => {
-  const libFile = path.join(__dirname, '..', '..', 'ncsender-unit-input', 'dist', 'unit-input.global.js');
-  if (!fs.existsSync(libFile)) { t.skip('no ../ncsender-unit-input checkout'); return; }
-  const html = fs.readFileSync(path.join(__dirname, '..', 'config.html'), 'utf8');
-  const begin = html.indexOf('// BEGIN ncsender-unit-input'), end = html.indexOf('// END ncsender-unit-input');
-  const pasted = html.slice(html.indexOf('\n', begin) + 1, end);
-  assert.equal(pasted, fs.readFileSync(libFile, 'utf8'), 'run node .scripts/sync-unit-input.mjs');
+test('the shared libraries pasted in config.html match the pinned versions', () => {
+  const r = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, '..', '.scripts', 'inline.cjs'), '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  for (const lib of ['ncsender-unit-input', 'ncsender-feeds']) {
+    const want = require('../package.json').devDependencies[lib].split('#v')[1];
+    assert.ok(html.includes('// BEGIN ' + lib + ' ' + want + ':'), lib + ' ' + want);
+  }
 });
 
 test("the controller's spindle delay ($394) replaces the G4 wait", () => {
