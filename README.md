@@ -527,7 +527,9 @@ XY0, hold it for a second, since it moves the machine. A side of a hole that wou
 zone or outside the travel can't be used. In **Stock** mode, **Go to Stock Center** (beside Probe Stock Top) moves over
 the stock's center the same way (hold it), whichever dot X0 Y0 is on.
 **Set G54 XY** (hold it for a second too, so a stray tap can't move your zero) sends
-`G21 G10 L2 P1 X… Y…`, which sets that work offset without moving anything. The
+`G21 G10 L2 P1 X… Y…`, which sets that work offset without moving anything. With no hole picked (tap
+the picked hole again to unpick it), or in Stock mode with no stock placed, Set uses the spindle's position
+instead (**Set G54 XY0 · Spindle**), like ncSender's XY0 but with a paired offset following it. The
 menu beside it picks the offset: **Active** (the default) asks the controller which one is in use, so
 G59.1–G59.3 work too, or pick any of G54–G59.3; the spare offsets the Z0 macros store values in are
 left out. It needs a homed, idle machine, since the holes are machine positions. The travel and its

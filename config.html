@@ -948,7 +948,7 @@
             </select>
             <button type="button" class="mw-btn mw-btn-small mw-btn-quiet mw-activate" id="mw-hole-activate" hidden title="Make the work offset picked in the chips the active one in ncSender (sends e.g. G55), so jogging, ncSender's position and programs without their own G54-G59 line use it. Only when the machine is idle and no job is running.">Make Active</button>
             <div class="mw-pair-row" id="mw-pair-row" hidden><span class="mw-hint" id="mw-pair-text"></span><button type="button" class="mw-btn mw-btn-small mw-hold-btn" id="mw-pair-now" title="Hold to copy the Z0 macros' work offset's X0 Y0 to the stock bottom offset (Z0 macros tab, Settings), with its Z0 on the stock's bottom: the recorded spoilboard height, plus the height the stock sits on when it's placed on a fixture point. Nothing moves."><span class="mw-hold-fill"></span><span class="mw-hold-label">Pair <span id="mw-pair-name">G55</span></span><span class="mw-hold-hint">Hold</span></button></div>
-            <div class="mw-dock-go"><button type="button" class="mw-btn mw-btn-small mw-hold-btn" id="mw-hole-goto" disabled title="Hold to move the spindle over the picked point: first up to ncSender's Safe Z, then across."><span class="mw-hold-fill"></span><span class="mw-hold-label mw-move-label"><svg class="mw-move-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span id="mw-hole-goto-text">Go to Selected</span></span><span class="mw-hold-hint">Hold · Safe Z first</span></button><button type="button" class="mw-btn mw-btn-small mw-hold-btn mw-hold-primary" id="mw-hole-set" disabled title="Hold to make the picked point X0 Y0 of the work offset picked in the chips: the active one (asked of the controller) or the one chosen (G10 L2). Nothing moves."><span class="mw-hold-fill"></span><span class="mw-hold-label"><span class="mw-set-verb">Set </span><span data-hole-wcs>G54</span> XY0<span class="mw-set-at" id="mw-hole-set-at"></span><span class="mw-set-done"> already set</span></span><span class="mw-hold-hint" id="mw-hole-set-hint">Hold</span></button></div>
+            <div class="mw-dock-go"><button type="button" class="mw-btn mw-btn-small mw-hold-btn" id="mw-hole-goto" disabled title="Hold to move the spindle over the picked point: first up to ncSender's Safe Z, then across."><span class="mw-hold-fill"></span><span class="mw-hold-label mw-move-label"><svg class="mw-move-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span id="mw-hole-goto-text">Go to Selected</span></span><span class="mw-hold-hint">Hold · Safe Z first</span></button><button type="button" class="mw-btn mw-btn-small mw-hold-btn mw-hold-primary" id="mw-hole-set" disabled title="Hold to make the picked point X0 Y0 of the work offset picked in the chips: the active one (asked of the controller) or the one chosen (G10 L2). With no hole picked (or no stock placed), the spindle's position. A paired offset gets the same X0 Y0. Nothing moves."><span class="mw-hold-fill"></span><span class="mw-hold-label"><span class="mw-set-verb">Set </span><span data-hole-wcs>G54</span> XY0<span class="mw-set-at" id="mw-hole-set-at"></span><span class="mw-set-done"> already set</span></span><span class="mw-hold-hint" id="mw-hole-set-hint">Hold</span></button></div>
             <button type="button" class="mw-btn mw-btn-small mw-hold-btn mw-only-stock" id="mw-stock-gocenter" disabled title="Hold to move the spindle over the stock's center, whichever dot X0 Y0 is on: first up to ncSender's Safe Z, then across. Nothing is set."><span class="mw-hold-fill"></span><span class="mw-hold-label mw-move-label"><svg class="mw-move-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span>Go to Stock Center</span></span><span class="mw-hold-hint">Hold · Safe Z first</span></button>
             <p class="mw-status" id="mw-hole-status" role="status"></p>
           </div>
@@ -7151,7 +7151,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (holes.mode || holes.skipClick) return;
       var el = evt.target.closest && evt.target.closest('[data-hole]');
       if (!el) return;
-      if (holes.zeroMode !== 'stock') return pickHole(+el.getAttribute('data-hole'));
+      if (holes.zeroMode !== 'stock') return +el.getAttribute('data-hole') === holes.picked ? unpickHole() : pickHole(+el.getAttribute('data-hole'));
       if (holes.stockBy === 'pins') return togglePin(+el.getAttribute('data-hole'));
       $('mw-hole-status').setAttribute('data-state', 'bad');
       $('mw-hole-status').textContent = 'The stock\u2019s corner is on X0 Y0, so taps don\u2019t move it: switch to Against Pins to tap pins, or to Hole to pick a hole.';
@@ -7652,14 +7652,19 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     saveSettings();
   }
   // What Go to and Set aim at: in Hole mode the picked hole's point, in
-  // Stock mode the point picked on the placed stock.
+  // Stock mode the point picked on the placed stock. With neither, the
+  // spindle's position (homed only), so Set (and a paired offset) can zero
+  // where the spindle is; Go to stays off for it.
   function pickTarget() {
     if (holes.zeroMode === 'stock') {
       var sp = stockPlacement(), tg = stockTarget(sp);
-      return tg ? { p: null, stock: sp, tg: tg } : null;
+      if (tg) return { p: null, stock: sp, tg: tg };
+    } else {
+      var p = holes.grid[holes.picked];
+      if (p) return { p: p, tg: holePoint(p) };
     }
-    var p = holes.grid[holes.picked];
-    return p ? { p: p, tg: holePoint(p) } : null;
+    var here = spindleXY();
+    return here ? { p: null, spindle: true, tg: here } : null;
   }
   // A point on the stock by its dot's name: its center, front left corner,
   // back edge...
@@ -7670,6 +7675,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // A target's short name for the buttons: B4, B4 · back right, Stock
   // Front Left, Stock Back Edge, Stock Center.
   function targetShort(t) {
+    if (t.spindle) return 'Spindle';
     if (t.stock) {
       var n = String(holes.stockZero || 'center'), cap = function(w) { return w.charAt(0).toUpperCase() + w.slice(1); };
       return 'Stock ' + (n === 'program' ? 'Program X0 Y0' : n === 'center' ? 'Center' : /-center$/.test(n) ? cap(n.replace('-center', '')) + ' Edge' : n.split('-').map(cap).join(' '));
@@ -7677,6 +7683,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     return holeLabel(t.p) + (holes.origin && holes.origin !== 'center' ? ' \u00b7 ' + ORIGIN_NOTES[holes.origin] : '');
   }
   function targetText(t) {
+    if (t.spindle) return 'the spindle\u2019s position';
     if (t.stock) return 'the stock’s ' + stockPointName(holes.stockZero) + (t.stock.by === 'pins' ? ' (against the pins)' : '');
     return 'the ' + ORIGIN_NOTES[holes.origin] + ' of ' + holeName(t.p).replace(/^Column/, 'column');
   }
@@ -7696,6 +7703,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // worked out, so a wrong dot or pin size shows as a wrong number.
   function targetSentence(t) {
     var u = ' ' + unitName();
+    if (t.spindle) return 'X0 Y0 → where the spindle is now' + (holes.zeroMode === 'stock' ? ' (no stock placed). Place the stock to use a point on it.' : ' (no hole picked). Tap a hole to use it instead.');
     if (!t.stock) {
       var h = readHoles(), r = h ? holeR(t.p, h) : 0, o = holeOriginOffset(holes.origin, r), name = holeName(t.p).replace(/^Column/, 'column');
       return holes.origin === 'center' ? 'X0 Y0 → the center of ' + name + '.'
@@ -9107,7 +9115,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var placed = stockPlacement(), pinsNow = $('mw-stock-on').checked && holes.stockBy === 'pins' ? holes.pins.map(pinHole).filter(Boolean) : [];
     pinsNow.forEach(function(q) { if (inView(q.x, q.y, pinR(q))) add('circle', { class: 'mw-h-pin', cx: X(q.x), cy: Y(q.y), r: Math.max(5, pinR(q) * sc).toFixed(1) }); });
     var aim = pickTarget();
-    if (aim && (holes.origin !== 'center' || stock || tiltBox)) {
+    if (aim && !aim.spindle && (holes.origin !== 'center' || stock || tiltBox)) {
       var tg = aim.tg, tx = +X(tg.x), ty = +Y(tg.y);
       add('path', { class: 'mw-h-target', d: 'M' + (tx - 6) + ' ' + ty + 'H' + (tx + 6) + 'M' + tx + ' ' + (ty - 6) + 'V' + (ty + 6) });
     }
@@ -9174,6 +9182,15 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     renderHoles();
     if ($('mw-stock-on').checked) saveSettings();
     nudgeSet();
+  }
+  // The picked hole tapped again: none picked, so Set aims at the spindle.
+  function unpickHole() {
+    disarmGoto();
+    holes.picked = -1;
+    holes.nearMm = null;
+    $('mw-hole-status').textContent = '';
+    renderHoles();
+    if ($('mw-stock-on').checked) saveSettings();
   }
   // A hole just picked: Set glows a few times to say it's the next step.
   function nudgeSet() {
@@ -9297,10 +9314,10 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var pos = $('mw-hole-pos');
     pos.textContent = problem === 'suppressed' ? 'This hole is suppressed: Edit Holes in Setup to restore it.'
       : problem ? (stockMode ? 'That point on the stock is ' : 'This side of the hole is ') + problem + ': pick another dot' + (stockMode ? '.' : ' or hole.')
-      : aim ? targetSentence(aim)
-      : stockMode ? (sp && sp.corner && !sp.box ? 'Give the stock’s width and length for that point, or pick its ' + stockPointName(sp.cornerName) + '.' : 'Place the stock to see where X0 Y0 goes.')
+      : aim && !(aim.spindle && stockMode && sp && sp.corner && !sp.box) ? targetSentence(aim)
+      : stockMode ? (sp && sp.corner && !sp.box ? 'Give the stock’s width and length for that point, or pick its ' + stockPointName(sp.cornerName) + '.' : 'Place the stock to see where X0 Y0 goes (or home the machine to set it where the spindle is).')
       : live ? 'Nearest the spindle: ' + holeName(live) + ', ' + shown(holes.liveNear.distanceMm) + ' ' + unitName() + ' away. Click a hole, or press Pick Nearest Hole.'
-      : 'Click a hole, or jog near one and press Pick Nearest Hole.';
+      : 'Click a hole, or jog near one and press Pick Nearest Hole (or home the machine to set X0 Y0 where the spindle is).';
     pos.classList.toggle('mw-bad-text', !!problem);
     $('mw-hole-coords').hidden = !aim || !!problem;
     $('mw-hole-coords').textContent = aim ? 'Target, machine X ' + shown(tg.x) + '  Y ' + shown(tg.y) + ' ' + unitName() : '';
@@ -9312,7 +9329,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var dist = aim && aim.p && !problem && holes.nearMm != null;
     var away = aim && aim.p && !problem ? joggedAwayMm(tg) : null;
     $('mw-hole-dist').hidden = !dist && away == null;
-    $('mw-hole-dist').textContent = away != null ? 'Jogged since picking: Set uses the picked point, not the spindle (' + shown(away) + ' ' + unitName() + ' away). To zero where the spindle is, use ncSender’s XY0.'
+    $('mw-hole-dist').textContent = away != null ? 'Jogged since picking: Set uses the picked point, not the spindle (' + shown(away) + ' ' + unitName() + ' away). To zero where the spindle is, tap the picked hole again to unpick it.'
       : dist ? shown(holes.nearMm) + ' ' + unitName() + ' from the spindle' : '';
     $('mw-hole-dist').classList.toggle('mw-bad-text', away != null);
     // Already that zero: the work offset (G54-G59, as ncSender's state
@@ -9331,8 +9348,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-hole-set-hint').textContent = 'Hold' + (other ? ' \u00b7 ' + WCS_NAMES[holeWcs()] + ' isn\u2019t the active offset'
       : mv && (Math.abs(mv.dx) >= 0.0005 || Math.abs(mv.dy) >= 0.0005) ? ' \u00b7 ' + [Math.abs(mv.dx) >= 0.0005 ? sgn('X', mv.dx) : '', Math.abs(mv.dy) >= 0.0005 ? sgn('Y', mv.dy) : ''].filter(Boolean).join(', ') : '');
     $('mw-hole-set').disabled = !aim || !!problem || holes.busy;
-    $('mw-hole-goto').disabled = !aim || !!problem || holes.busy;
-    $('mw-hole-goto-text').textContent = aim ? 'Go to ' + targetShort(aim) : 'Go to Selected';
+    $('mw-hole-goto').disabled = !aim || aim.spindle || !!problem || holes.busy;
+    $('mw-hole-goto-text').textContent = aim && !aim.spindle ? 'Go to ' + targetShort(aim) : 'Go to Selected';
     $('mw-hole-set-at').textContent = aim ? ' \u00b7 ' + targetShort(aim) : '';
     card.classList.toggle('mw-goto-one', stockMode && holes.stockZero === 'center');
     $('mw-stock-gocenter').disabled = !stockCenter() || holes.busy;
@@ -9350,7 +9367,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-hole-setz').disabled = !zt || !!zbad || holes.busy;
     if (!zt && hold.btn && hold.btn.id === 'mw-hole-setz') stopHold(false);
     var centerHeld = hold.btn && hold.btn.id === 'mw-stock-gocenter';
-    if (centerHeld ? $('mw-stock-gocenter').disabled : !aim || problem || holes.busy) disarmGoto();
+    if (centerHeld ? $('mw-stock-gocenter').disabled : !aim || problem || holes.busy || (aim.spindle && hold.btn && hold.btn.id === 'mw-hole-goto')) disarmGoto();
     // The stock panel: how it's placed, or what's missing.
     var note = $('mw-stock-note'), msg = '';
     var pinList = function(list) { return list.map(holeName).join(', '); };
@@ -9939,6 +9956,11 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         var t = usableTarget();
         if (!t) return;
         await machineReady();
+        // The spindle's position as machineReady just read it, not when the button was drawn.
+        if (t.spindle) {
+          t = usableTarget();
+          if (!t || !t.spindle) throw new Error('the target changed; check it and Set again');
+        }
         var hash = parseHashReport((await ask('$#', 900)).lines), g92 = hash.G92;
         if (!g92) throw new Error('the controller didn\u2019t report its G92 offset ($#), so it isn\u2019t safe to set X0 Y0; try again');
         if (Math.abs(g92[0] || 0) > 0.0005 || Math.abs(g92[1] || 0) > 0.0005) {
@@ -12324,7 +12346,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       '<strong>Your spoilboard&rsquo;s holes are a precision fixture; this turns them into work zero.</strong> Jog roughly near a hole, tap <strong>Pick Nearest Hole</strong>, hold <strong>Set</strong>, and X0 Y0 is exactly on its center or edge: no edge finder, no XY probe, nothing typed, and the same zero next time. Or switch to <strong>Stock</strong>, tap the holes your pins are in, and zero on the stock pushed against them: its corner, an edge or its center, worked out from the pins. <strong>Measure Holes</strong> fits the grid to your real board, with a 3D probe or a pin centered by eye. Missing holes, T-tracks, several grids, custom pins and a profile per board each have a Help page of their own.',
       '<strong>For example:</strong> push the stock against pins in B4, B6 (its front edge) and C3 (its left edge). In <strong>Stock</strong>, tap those three holes: the stock\u2019s front left corner is a pin radius right of column 3 and behind row B, and the card above Set says so with the numbers. Hold <strong>Set</strong>: no edge finder, no XY probe, nothing typed. Pick its center (or any other dot) and it also needs the stock&rsquo;s size: type it, or jog over the far corner and press <strong>Far Corner Is Here</strong>.',
       'Puts a work offset&rsquo;s X0 Y0 on a spoilboard hole (a dog hole, say), or on a crossing of a grid lasered or engraved on the spoilboard, without moving the machine: hold <strong>Set</strong> for a second (like Go to, so a stray tap can&rsquo;t change your zero) and it sets the work offset there, without moving (G10 L2). The chips above it pick the work offset Set changes, and say so in words: <strong>active</strong> is the one ncSender is using, <strong>setting</strong> the one Set changes, <strong>paired</strong> the stock bottom offset. Tap the active one to follow whichever is active; tap another, or one under <strong>More</strong> (G58 to G59.3; the ones the Z0 macros store values in can&rsquo;t be picked), to set that one. Picking one doesn&rsquo;t switch ncSender to it: Set turns amber and says it isn&rsquo;t the active offset, and <strong>Make G55 Active</strong> (say) appears and does, while the machine is idle. Under Set&rsquo;s name, how far it moves X0 Y0. When the work offset already has the zero Set would put down, the button reads <strong>already set</strong>. The machine has to be homed and idle, since the holes are machine positions.',
-      'Click a hole on the map, or jog roughly over one and press <strong>Pick Nearest Hole</strong> to take the grid&rsquo;s exact position for the hole nearest the spindle. It warns when the spindle is more than a third of the spacing away. Or type a hole&rsquo;s name (H3: row letter, then column; another grid&rsquo;s as 2:H3) in the box beside it and press Enter, or click the map and just start typing: in Stock mode it puts a pin in that hole (Against Pins) or the stock&rsquo;s corner on it (Corner on X0 Y0).',
+      'Click a hole on the map, or jog roughly over one and press <strong>Pick Nearest Hole</strong> to take the grid&rsquo;s exact position for the hole nearest the spindle. With no hole picked (tap the picked one again to unpick it), <strong>Set</strong> zeroes where the spindle is instead, and a paired offset follows it. It warns when the spindle is more than a third of the spacing away. Or type a hole&rsquo;s name (H3: row letter, then column; another grid&rsquo;s as 2:H3) in the box beside it and press Enter, or click the map and just start typing: in Stock mode it puts a pin in that hole (Against Pins) or the stock&rsquo;s corner on it (Corner on X0 Y0).',
       '<p><strong>Measure Holes</strong> (Setup unlocked) fits Setup&rsquo;s spacing, insets and Turn to your real holes. Measure two or more far apart, then <strong>Apply to Setup</strong>.</p>' +
         '<p><strong>Measure with</strong> picks how; only that way&rsquo;s buttons show, and it opens on by eye, so a pin is never sent probing.</p><ul>' +
         '<li><strong>By eye:</strong> a pin, dowel or V-bit in the spindle. Jog it into the hole&rsquo;s mouth until the gap is even all around, press <strong>Centered by Eye</strong>. Nothing moves.</li>' +

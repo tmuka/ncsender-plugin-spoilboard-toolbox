@@ -92,6 +92,9 @@ Stock top is `spoilboard + thickness`, with the thickness typed or measured by p
     file are saved (`partProgram`) and read again on reopen, else `prog.partLost` makes Stock Holes
     refuse while its box is ticked. Stock mode checks at `pickTarget()` (where Set will put X0 Y0)
     when Set would set the program's work offset.
+    With no hole picked (Hole) or no stock placed (Stock), `pickTarget()` returns the spindle's position
+    (`{ spindle: true }`, homed only): Set and its pair use it, Go to stays off; tapping the picked hole again
+    unpicks it (`unpickHole`).
   - XY0 Picker layout (0.5.17): Hole / Stock and zoom above the map, Pick Nearest Hole / favorites / Exclude below
     it; beside it (`mw-tall`, the side column capped at the map's height so the dock stays in view) or under it in
     two columns (`mw-bar-two`): the target card, the Z0 fold (`renderZFold`: summary, Stock top / Spoilboard, a side

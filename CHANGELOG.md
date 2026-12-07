@@ -3,6 +3,12 @@
 What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). Install or update from
 [Releases](https://github.com/tmuka/ncsender-plugin-spoilboard-toolbox/releases).
 
+## Unreleased
+
+### ✨ New
+
+- **Set XY0 where the spindle is.** With no hole picked in the XY0 Picker (or no stock placed in Stock mode), Set G54 XY0 now zeroes at the spindle's position instead of staying greyed out, and a paired offset (Stock Bottom Offset) gets the same X0 Y0. A picked hole still wins; tap it again to unpick it.
+
 ## 0.5.25: Z0 on stock top runs again
 
 ### 🐛 Fixed
