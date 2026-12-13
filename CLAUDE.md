@@ -95,6 +95,9 @@ Stock top is `spoilboard + thickness`, with the thickness typed or measured by p
     With no hole picked (Hole) or no stock placed (Stock), `pickTarget()` returns the spindle's position
     (`{ spindle: true }`, homed only): Set and its pair use it, Go to stays off; tapping the picked hole again
     unpicks it (`unpickHole`).
+    **Go to also sets XY0** (`#mw-goto-sets`, saved as `gotoSets`, off by default) makes Go to Go & Set: `assertNoG92`
+    before moving, `waitArrived` (idle within `JOG_WARN_MM` of the point; Hold / Alarm / a jog throws), then `setZeroOn`,
+    which is Set's work shared with `setHoleZero`.
   - XY0 Picker layout (0.5.17): Hole / Stock and zoom above the map, Pick Nearest Hole / favorites / Exclude below
     it; beside it (`mw-tall`, the side column capped at the map's height so the dock stays in view) or under it in
     two columns (`mw-bar-two`): the target card, the Z0 fold (`renderZFold`: summary, Stock top / Spoilboard, a side

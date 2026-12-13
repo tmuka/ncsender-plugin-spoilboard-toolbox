@@ -166,8 +166,8 @@ numbers, so they agree from the first hole.
 3. **Measure Holes** (by eye with a pin, or a 3D probe) on the three holes it suggests, then **Apply to
    Setup**: spacing, insets and how far the board is turned, fitted to the real holes.
 4. **Edit Holes** to suppress any the board doesn't have, and add fixture pins or a vise as listed holes.
-5. Check it: **Pick Nearest Hole** near a far hole, hold **Go to Selected**, and the bit should sit
-   right over it. Save Setup as a profile.
+5. Check it: **Pick Nearest Hole** near a far hole, hold **Go to Selected** (with Go to also sets XY0
+   unticked), and the bit should sit right over it. Save Setup as a profile.
 6. Every job after: jog near a hole, **Pick Nearest Hole**, hold **Set**. Tick the nearest-hole macros
    and put them on keys to make it one keypress.
 
@@ -523,7 +523,11 @@ or corner one hole radius out (back is +Y, right is +X), e.g. back right for a s
 **Go to Selected** (its label names the point: **Go to B4**, **Go to B4 · back right**, **Go to Stock Front
 Left**, and Set's does too) moves the spindle over that point, lifting to ncSender's Safe Z first (machine Z0
 when none is set; it never moves down, so a spindle already above Safe Z stays there). Like ncSender's
-XY0, hold it for a second, since it moves the machine. A side of a hole that would land in a keepout
+XY0, hold it for a second, since it moves the machine. Tick **Go to also sets XY0** (under the buttons;
+it's remembered) and the button becomes **Go & Set**: once the spindle has stopped on the point, it sets
+X0 Y0 there as Set does, and the paired offset too. It checks for a G92 offset before moving, and a move
+that's held, stopped or jogged away sets nothing. Untick it to check a far hole without changing your zero.
+A side of a hole that would land in a keepout
 zone or outside the travel can't be used. In **Stock** mode, **Go to Stock Center** (beside Probe Stock Top) moves over
 the stock's center the same way (hold it), whichever dot X0 Y0 is on.
 **Set G54 XY** (hold it for a second too, so a stray tap can't move your zero) sends

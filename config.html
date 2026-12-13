@@ -794,6 +794,8 @@
   .mw-pair-row > .mw-btn { width: 100%; }
   .mw-dock-go { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .mw-pick-card.mw-side-narrow .mw-dock-go { grid-template-columns: minmax(0, 1fr); }
+  .mw-goto-sets { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary, #888); cursor: pointer; }
+  .mw-goto-sets input { margin: 0; }
   .mw-dock-go .mw-btn, #mw-stock-gocenter { min-height: 62px; white-space: normal; line-height: 1.2; min-width: 0 !important; padding: 6px 8px !important; }
   #mw-stock-gocenter { min-height: 48px; width: 100%; }
   .mw-pick-card.mw-goto-one #mw-stock-gocenter { display: none !important; }
@@ -948,7 +950,8 @@
             </select>
             <button type="button" class="mw-btn mw-btn-small mw-btn-quiet mw-activate" id="mw-hole-activate" hidden title="Make the work offset picked in the chips the active one in ncSender (sends e.g. G55), so jogging, ncSender's position and programs without their own G54-G59 line use it. Only when the machine is idle and no job is running.">Make Active</button>
             <div class="mw-pair-row" id="mw-pair-row" hidden><span class="mw-hint" id="mw-pair-text"></span><button type="button" class="mw-btn mw-btn-small mw-hold-btn" id="mw-pair-now" title="Hold to copy the Z0 macros' work offset's X0 Y0 to the stock bottom offset (Z0 macros tab, Settings), with its Z0 on the stock's bottom: the recorded spoilboard height, plus the height the stock sits on when it's placed on a fixture point. Nothing moves."><span class="mw-hold-fill"></span><span class="mw-hold-label">Pair <span id="mw-pair-name">G55</span></span><span class="mw-hold-hint">Hold</span></button></div>
-            <div class="mw-dock-go"><button type="button" class="mw-btn mw-btn-small mw-hold-btn" id="mw-hole-goto" disabled title="Hold to move the spindle over the picked point: first up to ncSender's Safe Z, then across."><span class="mw-hold-fill"></span><span class="mw-hold-label mw-move-label"><svg class="mw-move-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span id="mw-hole-goto-text">Go to Selected</span></span><span class="mw-hold-hint">Hold · Safe Z first</span></button><button type="button" class="mw-btn mw-btn-small mw-hold-btn mw-hold-primary" id="mw-hole-set" disabled title="Hold to make the picked point X0 Y0 of the work offset picked in the chips: the active one (asked of the controller) or the one chosen (G10 L2). With no hole picked (or no stock placed), the spindle's position. A paired offset gets the same X0 Y0. Nothing moves."><span class="mw-hold-fill"></span><span class="mw-hold-label"><span class="mw-set-verb">Set </span><span data-hole-wcs>G54</span> XY0<span class="mw-set-at" id="mw-hole-set-at"></span><span class="mw-set-done"> already set</span></span><span class="mw-hold-hint" id="mw-hole-set-hint">Hold</span></button></div>
+            <div class="mw-dock-go"><button type="button" class="mw-btn mw-btn-small mw-hold-btn" id="mw-hole-goto" disabled title="Hold to move the spindle over the picked point: first up to ncSender's Safe Z, then across."><span class="mw-hold-fill"></span><span class="mw-hold-label mw-move-label"><svg class="mw-move-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span id="mw-hole-goto-text">Go to Selected</span></span><span class="mw-hold-hint" id="mw-hole-goto-hint">Hold · Safe Z first</span></button><button type="button" class="mw-btn mw-btn-small mw-hold-btn mw-hold-primary" id="mw-hole-set" disabled title="Hold to make the picked point X0 Y0 of the work offset picked in the chips: the active one (asked of the controller) or the one chosen (G10 L2). With no hole picked (or no stock placed), the spindle's position. A paired offset gets the same X0 Y0. Nothing moves."><span class="mw-hold-fill"></span><span class="mw-hold-label"><span class="mw-set-verb">Set </span><span data-hole-wcs>G54</span> XY0<span class="mw-set-at" id="mw-hole-set-at"></span><span class="mw-set-done"> already set</span></span><span class="mw-hold-hint" id="mw-hole-set-hint">Hold</span></button></div>
+            <label class="mw-goto-sets" title="When ticked, Go to moves over the picked point and then sets X0 Y0 there, as Set does (and its paired offset). It sets only once the spindle has stopped on the point; a move stopped or jogged away sets nothing."><input type="checkbox" id="mw-goto-sets"> Go to also sets XY0</label>
             <button type="button" class="mw-btn mw-btn-small mw-hold-btn mw-only-stock" id="mw-stock-gocenter" disabled title="Hold to move the spindle over the stock's center, whichever dot X0 Y0 is on: first up to ncSender's Safe Z, then across. Nothing is set."><span class="mw-hold-fill"></span><span class="mw-hold-label mw-move-label"><svg class="mw-move-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span>Go to Stock Center</span></span><span class="mw-hold-hint">Hold · Safe Z first</span></button>
             <p class="mw-status" id="mw-hole-status" role="status"></p>
           </div>
@@ -6247,7 +6250,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       stockPoint: holes.migrate ? holes.migrate.stockPoint : undefined,
       stockPins: holes.pins.slice(), stockDotSet: !!holes.stockDotSet, stockAnchor: holes.stockAnchor, stockKeep: holes.stockKeep || null,
       stockTurnDeg: turns.w, stockTurnLongDeg: turns.long, stockTurnShortDeg: turns.short, stockTurnLongAt: turns.longAt, stockTurnShortAt: turns.shortAt,
-      cut: cutBody(), surfaceAck: holes.surfaceAck || '', welcomed: !!state.welcomed, cutNavFolded: !!state.cutNavFolded, partProgram: prog.partSaved || null
+      cut: cutBody(), surfaceAck: holes.surfaceAck || '', welcomed: !!state.welcomed, cutNavFolded: !!state.cutNavFolded, gotoSets: $('mw-goto-sets').checked, partProgram: prog.partSaved || null
     }, setupBody());
     fetch(BASE_URL + '/api/plugins/' + PLUGIN_ID + '/settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -6891,6 +6894,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     holes.profile = holes.profiles.some(function(x) { return x.name === saved.holeProfile; }) ? saved.holeProfile : '';
     // The welcome opens first only on a fresh install: nothing set up yet.
     state.cutNavFolded = !!saved.cutNavFolded;
+    $('mw-goto-sets').checked = saved.gotoSets === true;
     setCutOpen(!state.cutNavFolded);
     state.welcomed = !!saved.welcomed || saved.holeSx != null || holes.profiles.length > 0;
     if (probeBlockMm != null) {
@@ -7046,6 +7050,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     });
     $('mw-zfold').querySelector('summary').addEventListener('click', function() { if (!holes.zFoldUser) { holes.zFoldUser = true; saveSettings(); } });
     // Saved only once the user has opened or closed it: the layout's own opening isn't their choice.
+    $('mw-goto-sets').addEventListener('change', function() { saveSettings(); if (rootAlive()) updatePicked(); });
     $('mw-zfold').addEventListener('toggle', function() { var o = $('mw-zfold').open; if (holes.zFoldUser && holes.zFoldSaved !== o) { holes.zFoldSaved = o; saveSettings(); } });
     ['mw-stock-w', 'mw-stock-l', 'mw-stock-t', 'mw-stock-m'].forEach(function(id) {
       $(id).addEventListener('input', function() { renderHoles(); });
@@ -9349,7 +9354,9 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       : mv && (Math.abs(mv.dx) >= 0.0005 || Math.abs(mv.dy) >= 0.0005) ? ' \u00b7 ' + [Math.abs(mv.dx) >= 0.0005 ? sgn('X', mv.dx) : '', Math.abs(mv.dy) >= 0.0005 ? sgn('Y', mv.dy) : ''].filter(Boolean).join(', ') : '');
     $('mw-hole-set').disabled = !aim || !!problem || holes.busy;
     $('mw-hole-goto').disabled = !aim || aim.spindle || !!problem || holes.busy;
-    $('mw-hole-goto-text').textContent = aim && !aim.spindle ? 'Go to ' + targetShort(aim) : 'Go to Selected';
+    var goSets = $('mw-goto-sets').checked;
+    $('mw-hole-goto-text').textContent = (goSets ? 'Go & Set ' : 'Go to ') + (aim && !aim.spindle ? targetShort(aim) : 'Selected');
+    $('mw-hole-goto-hint').textContent = goSets ? 'Hold \u00b7 Safe Z, then ' + WCS_NAMES[holeWcs()] + ' XY0' : 'Hold \u00b7 Safe Z first';
     $('mw-hole-set-at').textContent = aim ? ' \u00b7 ' + targetShort(aim) : '';
     card.classList.toggle('mw-goto-one', stockMode && holes.stockZero === 'center');
     $('mw-stock-gocenter').disabled = !stockCenter() || holes.busy;
@@ -9649,21 +9656,34 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (!rootAlive()) return;
     var status = $('mw-hole-status');
     await holeAction(async function() {
+      var moving = false;
       try {
         var t = center === true ? stockCenter() : usableTarget();
         if (!t) return;
         await machineReady();
+        var goSets = center !== true && $('mw-goto-sets').checked;
+        if (goSets) await assertNoG92();
         var mz = parseFloat(String((state.machine || {}).MPos || '').split(',')[2]);
         await sendHoleCommands(holeGotoCommands(t.tg.x, t.tg.y, state.safeZMm, mz));
+        holes.nearMm = null;
+        holes.refXY = { x: t.tg.x, y: t.tg.y };
+        if (goSets) {
+          moving = true;
+          status.setAttribute('data-state', 'ok');
+          status.textContent = 'Moving to ' + targetText(t) + '; X0 Y0 is set when it stops there.';
+          await waitArrived(t.tg);
+          var now = usableTarget();
+          if (!now || Math.abs(now.tg.x - t.tg.x) > 1e-6 || Math.abs(now.tg.y - t.tg.y) > 1e-6) throw new Error('the picked point changed during the move; check it and Set');
+          await setZeroOn(t, status);
+          return;
+        }
         status.setAttribute('data-state', 'ok');
         status.textContent = 'Moving to ' + (t.center ? 'the stock\u2019s center' : targetText(t)) + ' at ' +
           (state.safeZMm != null ? 'Safe Z' : 'machine Z0 (no Safe Z set in ncSender)') + ', or the current height if that\u2019s higher.';
-        holes.nearMm = null;
-        holes.refXY = { x: t.tg.x, y: t.tg.y };
         setTimeout(function() { if (rootAlive()) readMachineState().then(renderHoles); }, 1500);
       } catch (err) {
         status.setAttribute('data-state', 'bad');
-        status.textContent = 'Couldn\u2019t move: ' + err.message + '.';
+        status.textContent = (moving ? 'X0 Y0 isn\u2019t set: ' : 'Couldn\u2019t move: ') + err.message + '.';
       }
     });
   }
@@ -9949,6 +9969,25 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       }
     });
   }
+  // Go & Set: waits for the move to end with the spindle on tg (machine mm),
+  // idle. A hold, an alarm, a jog away or a move that never ends throws, so
+  // nothing is set.
+  async function waitArrived(tg) {
+    var start = Date.now(), moved = false;
+    for (;;) {
+      await sleep(250);
+      if (!rootAlive()) throw new Error('the dialog closed');
+      await readMachineState();
+      var ms = state.machine || {}, st = String(ms.status || ''), here = xyOf(ms.MPos);
+      if (!ms.connected) throw new Error('the controller disconnected during the move');
+      if (/^(Alarm|Hold|Door|Check|Sleep)/.test(st)) throw new Error('the move stopped (' + st.split(':')[0] + ')');
+      var at = here && Math.abs(here.x - tg.x) < JOG_WARN_MM && Math.abs(here.y - tg.y) < JOG_WARN_MM;
+      if (st.indexOf('Idle') !== 0) moved = true;
+      else if (at) return;
+      else if (moved || Date.now() - start > 3000) throw new Error('the spindle stopped short of the point (jogged, or the move was cut off); hold Go & Set again');
+      if (Date.now() - start > 180000) throw new Error('the move took over 3 minutes');
+    }
+  }
   async function setHoleZero() {
     var status = $('mw-hole-status');
     await holeAction(async function() {
@@ -9961,11 +10000,25 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
           t = usableTarget();
           if (!t || !t.spindle) throw new Error('the target changed; check it and Set again');
         }
-        var hash = parseHashReport((await ask('$#', 900)).lines), g92 = hash.G92;
-        if (!g92) throw new Error('the controller didn\u2019t report its G92 offset ($#), so it isn\u2019t safe to set X0 Y0; try again');
-        if (Math.abs(g92[0] || 0) > 0.0005 || Math.abs(g92[1] || 0) > 0.0005) {
-          throw new Error('a G92 offset is active (X ' + fmt(g92[0]) + ', Y ' + fmt(g92[1]) + ' in the controller\u2019s units), which would shift X0 Y0 away from the hole. Send G92.1 in the terminal to clear it, then Set again');
-        }
+        await setZeroOn(t, status);
+      } catch (err) {
+        status.setAttribute('data-state', 'bad');
+        status.textContent = 'Couldn\u2019t set it: ' + err.message + '.';
+      }
+    });
+  }
+  // Set refuses while G92 shifts X/Y: X0 Y0 wouldn't land on the point.
+  async function assertNoG92() {
+    var g92 = parseHashReport((await ask('$#', 900)).lines).G92;
+    if (!g92) throw new Error('the controller didn\u2019t report its G92 offset ($#), so it isn\u2019t safe to set X0 Y0; try again');
+    if (Math.abs(g92[0] || 0) > 0.0005 || Math.abs(g92[1] || 0) > 0.0005) {
+      throw new Error('a G92 offset is active (X ' + fmt(g92[0]) + ', Y ' + fmt(g92[1]) + ' in the controller\u2019s units), which would shift X0 Y0 away from the hole. Send G92.1 in the terminal to clear it, then Set again');
+    }
+  }
+  // Set's work: G10 L2 on t's point (and the paired offset), after checking
+  // there's no G92. Throws with the reason.
+  async function setZeroOn(t, status) {
+        await assertNoG92();
         var gc = parseGcState((await ask('$G', 500)).lines);
         var wcsP = await resolveHoleWcs(gc), pr = pairFor(wcsP);
         await sendHoleCommands(holeCommands(wcsP, t.tg.x, t.tg.y).concat(pr ? pairLines(pr.s.wcs, pr.s.pair, pr.s.slot, pr.base) : []), gc ? gc.imperial : null);
@@ -9977,11 +10030,6 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         await readMachineState();
         renderHoles();
         readNumbers();
-      } catch (err) {
-        status.setAttribute('data-state', 'bad');
-        status.textContent = 'Couldn\u2019t set it: ' + err.message + '.';
-      }
-    });
   }
 
 
@@ -12362,7 +12410,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         '<li><strong>Hole:</strong> the dots pick where on the hole: its center, or an edge or corner of the hole one hole radius out in machine X and Y (back is +Y, right is +X). For a part on a pin, a flip pin, a jig&rsquo;s home hole, or moving around the bed.</li>' +
         '<li><strong>Stock:</strong> the dots pick a point on the stock. A placed stock stays put while you pick holes in Hole mode.</li></ul>' +
         '<p>Beside the map, the card with the dots says where X0 Y0 goes, with the numbers, and how far Set moves the work offset and from where (a hole&rsquo;s dot or the stock&rsquo;s, when it&rsquo;s on one). A move of exactly a hole or pin radius from an unnamed spot is flagged: the usual sign of the wrong dot. Go to and Set stay at the bottom, in the same place in both modes.</p>',
-      '<strong>Go to Selected</strong> (its label names the point, e.g. <strong>Go to B4 &middot; back right</strong> or <strong>Go to Stock Front Left</strong>; Set&rsquo;s does too) moves the spindle over that point: up to ncSender&rsquo;s Safe Z first (machine Z0 when none is set; never down, so above it the spindle stays at its height), then across, in machine coordinates. A side of a hole that would land in a keepout zone or outside the travel can&rsquo;t be used. Like ncSender&rsquo;s XY0, hold it for a second; let go early and nothing moves. In <strong>Stock</strong> mode, <strong>Go to Stock Center</strong> (under Go to and Set) moves over the stock&rsquo;s center the same way, whichever dot X0 Y0 is on: handy for checking the stock, or for work from its center.',
+      '<strong>Go to Selected</strong> (its label names the point, e.g. <strong>Go to B4 &middot; back right</strong> or <strong>Go to Stock Front Left</strong>; Set&rsquo;s does too) moves the spindle over that point: up to ncSender&rsquo;s Safe Z first (machine Z0 when none is set; never down, so above it the spindle stays at its height), then across, in machine coordinates. Tick <strong>Go to also sets XY0</strong> (under the buttons; it&rsquo;s remembered) and it becomes <strong>Go &amp; Set</strong>: once the spindle has stopped on the point it sets X0 Y0 there as Set does, paired offset too. A move that&rsquo;s stopped, held or jogged away sets nothing; untick it to check a far hole without changing your zero. A side of a hole that would land in a keepout zone or outside the travel can&rsquo;t be used. Like ncSender&rsquo;s XY0, hold it for a second; let go early and nothing moves. In <strong>Stock</strong> mode, <strong>Go to Stock Center</strong> (under Go to and Set) moves over the stock&rsquo;s center the same way, whichever dot X0 Y0 is on: handy for checking the stock, or for work from its center.',
       'On the map, the cross is the work offset&rsquo;s X0 Y0 now and the silver ring with a dot in it is the spindle, as ncSender&rsquo;s Top view shows it from above (the dot is the bit&rsquo;s center). The numbers along the bottom (X) and right (Y) are machine coordinates in ncSender&rsquo;s units.',
       'Keepout zones that are on (ncSender Pro&rsquo;s, every one that&rsquo;s on, and the ATCi tool rack&rsquo;s, $684&ndash;$687) show in red, as in QuickCut&rsquo;s Wasteboard Surfacing. Holes that reach into one are dimmed and can&rsquo;t be picked, and Pick Nearest Hole skips them.',
       '<strong>Setup</strong>: the hole diameter, the center-to-center spacing along X and Y, and the insets from machine X0 Y0 to the first hole&rsquo;s center. To find the insets, pick any hole on the map, jog the bit over its real center and press <strong>Grab B3 Center</strong> (the button names the picked hole): the insets are set so that hole is under the bit, with a warning if that&rsquo;s more than half a spacing from where Setup had it. With no hole picked it&rsquo;s <strong>Grab First Hole Center</strong>: the bit over the first hole, or any hole when the first is less than one spacing from machine X0 Y0. The machine must be connected and homed. The machine&rsquo;s travel and which way it runs come from grblHAL ($130 / $131, $22 / $23).',
@@ -12639,6 +12687,17 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-setup-card').scrollIntoView({ block: 'start' });
     $('mw-hole-dia').focus();
   }
+  // With the XY0 Picker showing, the hole-name field (H3, Enter) takes the
+  // keyboard, so a hole can be typed without a click first. Only once it's
+  // drawn and visible; never over a field being typed in elsewhere.
+  function focusHoleGo() {
+    setTimeout(function() {
+      var el = $('mw-hole-go'), a = document.activeElement;
+      if (!rootAlive() || !el || help.tab !== 'holes' || !el.offsetParent || el.disabled) return;
+      if (a && a !== el && ROOT.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      el.focus({ preventScroll: true });
+    }, 60);
+  }
   function showTab(name) {
     if (name === 'help') renderHelp(help.from);
     else if (name !== 'welcome') help.from = name;
@@ -12649,7 +12708,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     markCutNav();
     $('mw-help-btn').classList.toggle('active', name === 'help');
     ROOT.querySelector('.mw-panel').scrollTop = 0;
-    if (name === 'holes') renderHoles();
+    if (name === 'holes') { renderHoles(); focusHoleGo(); }
     showPosition(false);
     // The bit, feeds and spindle card is shared: it moves to whichever of
     // Spoilboard and Stock is showing.
@@ -12727,6 +12786,6 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     ROOT.querySelectorAll('.mw-tab[data-tab="cut"] .mw-intro[data-intro]').forEach(function(p) { p.hidden = p.getAttribute('data-intro') !== name; });
   }
 
-  init().then(function() { if (!state.welcomed) showTab('welcome'); }).then(readNumbers);
+  init().then(function() { if (!state.welcomed) showTab('welcome'); else focusHoleGo(); }).then(readNumbers);
 })();
 </script>
