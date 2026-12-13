@@ -794,8 +794,9 @@
   .mw-pair-row > .mw-btn { width: 100%; }
   .mw-dock-go { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .mw-pick-card.mw-side-narrow .mw-dock-go { grid-template-columns: minmax(0, 1fr); }
-  .mw-goto-sets { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary, #888); cursor: pointer; }
-  .mw-goto-sets input { margin: 0; }
+  .mw-goto-sets { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; color: var(--color-text-secondary, #888); cursor: pointer; }
+  .mw-goto-sets input { margin: 0; width: 18px; height: 18px; }
+  .mw-btn.mw-hold-btn#mw-hole-goto.mw-set-other { border-color: var(--mw-warn-bg) !important; }
   .mw-dock-go .mw-btn, #mw-stock-gocenter { min-height: 62px; white-space: normal; line-height: 1.2; min-width: 0 !important; padding: 6px 8px !important; }
   #mw-stock-gocenter { min-height: 48px; width: 100%; }
   .mw-pick-card.mw-goto-one #mw-stock-gocenter { display: none !important; }
@@ -7501,12 +7502,12 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // mode, say), which it then takes as the stock's corner. Along the
   // stock's own Width X and Length Y edges (at an angle too).
   function farMeasure() {
-    var ms = state.machine || {}, here = ms.homed ? xyOf(ms.MPos) : null;
+    var ms = state.machine || {}, here = ms.homed ? mposXY(ms) : null;
     if (!here) return { err: 'home' };
     var sp = stockPlacement(), from = null, ex = { x: 1, y: 0 }, zero = false;
     if (sp && sp.corner) { from = sp.corner; if (sp.tilt) ex = sp.tilt.ex; }
     else if (holes.stockBy === 'zero' || !holes.pins.length) {
-      var z = xyOf(ms[(WCS_NAMES[holeWcs()] || '').toLowerCase()]);
+      var z = offsetXY(ms[(WCS_NAMES[holeWcs()] || '').toLowerCase()]);
       if (z && state.travel && holeInTravel(z, 0, state.travel)) { from = z; zero = true; }
     }
     if (!from) return { err: 'place' };
@@ -7597,7 +7598,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var mid = Math.abs(x0 - w / 2) < 0.05 * w && Math.abs(y0 - l / 2) < 0.05 * l;
     // Nothing placed and X0 Y0 set (on the bed): the stock goes round X0 Y0
     // as it is now, the program's X0 Y0 on it, so Set has nothing to move.
-    var ms = state.machine || {}, wcs = WCS_NAMES[holeWcs()], z = xyOf(ms[(wcs || '').toLowerCase()]), placedAt = null;
+    var ms = state.machine || {}, wcs = WCS_NAMES[holeWcs()], z = offsetXY(ms[(wcs || '').toLowerCase()]), placedAt = null;
     var onBed = z && state.travel && holeInTravel(z, 0, state.travel);
     if (!(sp && sp.corner) && !dg && onBed && (holes.stockBy === 'zero' || !holes.pins.length)) {
       setStockBy('zero');
@@ -7620,7 +7621,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // X0 Y0): machine mm, so setting X0 Y0 elsewhere on the stock afterwards
   // doesn't move the stock.
   function anchorStock() {
-    var ms = state.machine || {}, z = xyOf(ms[(WCS_NAMES[holeWcs()] || '').toLowerCase()]);
+    var ms = state.machine || {}, z = offsetXY(ms[(WCS_NAMES[holeWcs()] || '').toLowerCase()]);
     holes.stockAnchor = z ? { x: z.x, y: z.y, wcs: WCS_NAMES[holeWcs()] } : null;
   }
   // Saved before 0.5 (a Stock tick that hung the stock off a picked hole,
@@ -7659,14 +7660,22 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // What Go to and Set aim at: in Hole mode the picked hole's point, in
   // Stock mode the point picked on the placed stock. With neither, the
   // spindle's position (homed only), so Set (and a paired offset) can zero
-  // where the spindle is; Go to stays off for it.
+  // where the spindle is; Go to stays off for it. Only when nothing was
+  // meant: a pick the map lost (Setup changed, hidden, excluded) or a stock
+  // started but not usable (pins in a line, no size) gives null, so Set
+  // can't quietly zero at the spindle instead.
+  function stockStarted(sp) {
+    return !!(sp && (sp.corner || (sp.by === 'pins' && holes.pins && holes.pins.length)));
+  }
   function pickTarget() {
     if (holes.zeroMode === 'stock') {
       var sp = stockPlacement(), tg = stockTarget(sp);
       if (tg) return { p: null, stock: sp, tg: tg };
+      if (stockStarted(sp)) return null;
     } else {
       var p = holes.grid[holes.picked];
       if (p) return { p: p, tg: holePoint(p) };
+      if (holes.hadPick) return null;
     }
     var here = spindleXY();
     return here ? { p: null, spindle: true, tg: here } : null;
@@ -7680,7 +7689,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // A target's short name for the buttons: B4, B4 · back right, Stock
   // Front Left, Stock Back Edge, Stock Center.
   function targetShort(t) {
-    if (t.spindle) return 'Spindle';
+    if (t.spindle) return 'at Spindle';
     if (t.stock) {
       var n = String(holes.stockZero || 'center'), cap = function(w) { return w.charAt(0).toUpperCase() + w.slice(1); };
       return 'Stock ' + (n === 'program' ? 'Program X0 Y0' : n === 'center' ? 'Center' : /-center$/.test(n) ? cap(n.replace('-center', '')) + ' Edge' : n.split('-').map(cap).join(' '));
@@ -7752,7 +7761,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   function zeroMove(tg) {
     var ms = state.machine || {}, w = WCS_NAMES[holeWcs()];
     if (holeWcs() > 6 || !ms.homed) return null;
-    var cur = xyOf(ms[w.toLowerCase()]);
+    var cur = offsetXY(ms[w.toLowerCase()]);
     if (!cur) return null;
     var dx = tg.x - cur.x, dy = tg.y - cur.y;
     if (Math.abs(dx) < 0.0005 && Math.abs(dy) < 0.0005) return { text: 'Set changes nothing: ' + w + ' X0 Y0 is there already.', dx: 0, dy: 0 };
@@ -7912,7 +7921,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var ms = state.machine || {}, w = p.cuts.wcs ? 'G' + p.cuts.wcs : String(ms.workspace || 'G54').toUpperCase();
     var bit = p.cuts.bitMm, from = 'from its header';
     if (!(bit > 0)) { bit = cutMm('mw-cut-bit'); from = 'Cut Board\u2019s Bit Diameter, as the program doesn\u2019t say'; }
-    var off = /^G5[4-9]$/.test(w) ? xyOf(ms[w.toLowerCase()]) : null, why = null;
+    var off = /^G5[4-9]$/.test(w) ? offsetXY(ms[w.toLowerCase()]) : null, why = null;
     if (!off) why = /^G5[4-9]$/.test(w) ? 'ncSender hasn\u2019t reported ' + w + '\u2019s X0 Y0 yet (connect to the controller)' : 'it runs in ' + w + ', whose X0 Y0 ncSender doesn\u2019t report';
     else if (!(bit > 0)) why = 'it doesn\u2019t say its bit: give Cut Board a Bit Diameter';
     else if (!p.cuts.segs.length) why = 'it has no moves to check';
@@ -8027,6 +8036,13 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var v = String(str || '').split(',').map(Number);
     return v.length >= 2 && isFinite(v[0]) && isFinite(v[1]) ? { x: v[0], y: v[1] } : null;
   }
+  // The spindle's machine X Y, or a work offset's, in mm: grblHAL reports
+  // inches with $13=1.
+  function offsetXY(str) {
+    var v = stateMm(str);
+    return v.length >= 2 && isFinite(v[0]) && isFinite(v[1]) ? { x: v[0], y: v[1] } : null;
+  }
+  function mposXY(ms) { return offsetXY((ms || {}).MPos); }
   // Setup is locked on open once a grid has been saved, so a stray tap
   // can't change (and autosave) it; Unlock to edit.
   var HOLE_FIELDS = ['mw-hole-layout', 'mw-hole-dia', 'mw-hole-pin', 'mw-hole-sx', 'mw-hole-sy', 'mw-hole-ix', 'mw-hole-iy', 'mw-hole-track', 'mw-hole-pn', 'mw-hole-pp', 'mw-hole-turn', 'mw-hole-list', 'mw-grid-name', 'mw-grid-nearest'];
@@ -8083,7 +8099,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (!t || !v) return;
     var nk = Math.min(Math.max(k, 1), zoomMax(t, readHoles()));
     if (!at) {
-      var ms = state.machine || {}, here = ms.homed ? xyOf(ms.MPos) : null;
+      var ms = state.machine || {}, here = ms.homed ? mposXY(ms) : null;
       at = here && here.x >= v.minX && here.x <= v.minX + v.xMm && here.y >= v.minY && here.y <= v.minY + v.yMm ? here
         : { x: v.minX + v.xMm / 2, y: v.minY + v.yMm / 2 };
     }
@@ -8863,7 +8879,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     fitSideColumn();
     // Zoomed in, the map shows part of the travel (vw) at k times the
     // scale, following the spindle when Follow is on.
-    var zm = holes.zoom, ms0 = state.machine || {}, here0 = ms0.homed ? xyOf(ms0.MPos) : null;
+    var zm = holes.zoom, ms0 = state.machine || {}, here0 = ms0.homed ? mposXY(ms0) : null;
     zm.k = Math.min(Math.max(zm.k, 1), zoomMax(t, h));
     if (zm.follow && here0 && zm.k > 1) { zm.cx = here0.x; zm.cy = here0.y; }
     var vw = zoomWindow(t, zm.k, zm.cx != null ? zm.cx : minX + t.xMm / 2, zm.cy != null ? zm.cy : minY + t.yMm / 2);
@@ -9030,7 +9046,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var ms = state.machine || {}, wcs = WCS_NAMES[holeWcs()];
     ROOT.querySelectorAll('[data-hole-wcs]').forEach(function(el) { el.textContent = wcs; });
     $('mw-hole-wcs').options[0].textContent = 'Active (' + WCS_NAMES[activeWcs()] + ')';
-    var zero = xyOf(ms[wcs.toLowerCase()]), here = xyOf(ms.MPos);
+    var zero = offsetXY(ms[wcs.toLowerCase()]), here = mposXY(ms);
     if (zero) {
       // Off the bed (a work offset set far away, or never set): pinned to
       // the nearest edge and said so, rather than drawn outside the map.
@@ -9180,6 +9196,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   function pickHole(i) {
     disarmGoto();
     holes.picked = i;
+    holes.hadPick = true;
     showOnMap(holes.grid[i]);
     holes.nearMm = null;
     holes.refXY = spindleXY();
@@ -9191,9 +9208,13 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // The picked hole tapped again: none picked, so Set aims at the spindle.
   function unpickHole() {
     disarmGoto();
+    var was = holes.grid[holes.picked];
     holes.picked = -1;
+    holes.hadPick = false;
     holes.nearMm = null;
-    $('mw-hole-status').textContent = '';
+    var status = $('mw-hole-status');
+    status.setAttribute('data-state', 'ok');
+    status.textContent = (was ? holeLabel(was) + ' unpicked' : 'Unpicked') + ': Set now zeroes where the spindle is. Tap a hole to pick one again.';
     renderHoles();
     if ($('mw-stock-on').checked) saveSettings();
   }
@@ -9219,13 +9240,14 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       return;
     }
     renderHoles();
-    var here = xyOf((state.machine || {}).MPos);
+    var here = mposXY(state.machine);
     // Stock mode, Against Pins: only grid holes take pins.
     var stock = holes.zeroMode === 'stock', pins = stock && holes.stockBy === 'pins';
     var near = here && nearestHole(holes.grid.map(function(g) { return (g.col != null && !gridNearest(g)) || (pins && g.col == null) ? Object.assign({}, g, { hidden: true }) : g; }), here.x, here.y);
     if (!near) { status.setAttribute('data-state', 'bad'); status.textContent = 'Needs the hole grid and the machine\u2019s position.'; return; }
     if (stock) return stockNearest(near.index, near.distanceMm, pins);
     holes.picked = near.index;
+    holes.hadPick = true;
     holes.nearMm = near.distanceMm;
     holes.refXY = here;
     showOnMap(holes.grid[near.index]);
@@ -9269,7 +9291,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   function unitName() { return state.imperial ? 'in' : 'mm'; }
   function spindleXY() {
     var ms = state.machine || {};
-    return ms.homed ? xyOf(ms.MPos) : null;
+    return ms.homed ? mposXY(ms) : null;
   }
   // Set and Go to use the picked point, never the spindle. Someone who
   // jogged after picking (or after Go to) may expect Set to zero where the
@@ -9318,9 +9340,13 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     // The sentence: what X0 Y0 goes on, with the numbers; or what to do.
     var pos = $('mw-hole-pos');
     pos.textContent = problem === 'suppressed' ? 'This hole is suppressed: Edit Holes in Setup to restore it.'
+      : problem && aim.spindle ? 'The spindle is ' + problem + ': jog it clear, or pick a hole.'
       : problem ? (stockMode ? 'That point on the stock is ' : 'This side of the hole is ') + problem + ': pick another dot' + (stockMode ? '.' : ' or hole.')
-      : aim && !(aim.spindle && stockMode && sp && sp.corner && !sp.box) ? targetSentence(aim)
-      : stockMode ? (sp && sp.corner && !sp.box ? 'Give the stock’s width and length for that point, or pick its ' + stockPointName(sp.cornerName) + '.' : 'Place the stock to see where X0 Y0 goes (or home the machine to set it where the spindle is).')
+      : aim ? targetSentence(aim)
+      : stockMode ? (sp && sp.corner && !sp.box ? 'Give the stock’s width and length for that point, or pick its ' + stockPointName(sp.cornerName) + '.'
+        : stockStarted(sp) ? 'Finish placing the stock to see where X0 Y0 goes.'
+        : 'Place the stock to see where X0 Y0 goes (or home the machine to set it where the spindle is).')
+      : holes.hadPick ? 'The picked hole is no longer on the map (Setup changed, or it’s hidden or excluded): pick a hole.'
       : live ? 'Nearest the spindle: ' + holeName(live) + ', ' + shown(holes.liveNear.distanceMm) + ' ' + unitName() + ' away. Click a hole, or press Pick Nearest Hole.'
       : 'Click a hole, or jog near one and press Pick Nearest Hole (or home the machine to set X0 Y0 where the spindle is).';
     pos.classList.toggle('mw-bad-text', !!problem);
@@ -9356,7 +9382,10 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-hole-goto').disabled = !aim || aim.spindle || !!problem || holes.busy;
     var goSets = $('mw-goto-sets').checked;
     $('mw-hole-goto-text').textContent = (goSets ? 'Go & Set ' : 'Go to ') + (aim && !aim.spindle ? targetShort(aim) : 'Selected');
-    $('mw-hole-goto-hint').textContent = goSets ? 'Hold \u00b7 Safe Z, then ' + WCS_NAMES[holeWcs()] + ' XY0' : 'Hold \u00b7 Safe Z first';
+    $('mw-hole-goto-hint').textContent = goSets ? 'Hold \u00b7 Safe Z, then sets ' + WCS_NAMES[holeWcs()] + ' XY0' : 'Hold \u00b7 Safe Z first';
+    $('mw-hole-goto').title = goSets ? 'Hold to move the spindle over the picked point (up to ncSender\u2019s Safe Z, then across), then make it X0 Y0 of ' + WCS_NAMES[holeWcs()] + ' (and its paired offset) once the spindle has stopped there. A move stopped or jogged away sets nothing.'
+      : 'Hold to move the spindle over the picked point: first up to ncSender\u2019s Safe Z, then across.';
+    $('mw-hole-goto').classList.toggle('mw-set-other', goSets && other);
     $('mw-hole-set-at').textContent = aim ? ' \u00b7 ' + targetShort(aim) : '';
     card.classList.toggle('mw-goto-one', stockMode && holes.stockZero === 'center');
     $('mw-stock-gocenter').disabled = !stockCenter() || holes.busy;
@@ -9483,7 +9512,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       }
       syncGrid();
       var r0 = holes.gridRaw[0], pv = function(v) { var n = parseUnitValue(v, state.imperial, 'length'); return n == null ? NaN : n; };
-      var here = xyOf((state.machine || {}).MPos), ix = pv(r0.ix) * k, iy = pv(r0.iy) * k;
+      var here = mposXY(state.machine), ix = pv(r0.ix) * k, iy = pv(r0.iy) * k;
       if (!t || !here || !isFinite(ix) || !isFinite(iy)) { status.setAttribute('data-state', 'bad'); status.textContent = 'Needs the machine\u2019s travel, the reference point and its position.'; return; }
       var rel = { name: '', xMm: t.dirX * here.x - ix, yMm: t.dirY * here.y - iy };
       var listed = parseHoleList($('mw-hole-list').value, state.imperial), at = -1;
@@ -9520,7 +9549,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       status.textContent = 'Couldn\u2019t grab it: ' + err.message + '.';
       return;
     }
-    var here = xyOf((state.machine || {}).MPos);
+    var here = mposXY(state.machine);
     if (!t || !h || !here) { status.setAttribute('data-state', 'bad'); status.textContent = 'Needs the machine\u2019s travel, the spacings, and its position.'; return; }
     var k = state.imperial ? MM_PER_INCH : 1;
     if (h.layout === 'list') {
@@ -9663,7 +9692,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         await machineReady();
         var goSets = center !== true && $('mw-goto-sets').checked;
         if (goSets) await assertNoG92();
-        var mz = parseFloat(String((state.machine || {}).MPos || '').split(',')[2]);
+        var mz = stateMm((state.machine || {}).MPos)[2];
         await sendHoleCommands(holeGotoCommands(t.tg.x, t.tg.y, state.safeZMm, mz));
         holes.nearMm = null;
         holes.refXY = { x: t.tg.x, y: t.tg.y };
@@ -9683,7 +9712,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         setTimeout(function() { if (rootAlive()) readMachineState().then(renderHoles); }, 1500);
       } catch (err) {
         status.setAttribute('data-state', 'bad');
-        status.textContent = (moving ? 'X0 Y0 isn\u2019t set: ' : 'Couldn\u2019t move: ') + err.message + '.';
+        status.textContent = (err.partial ? '' : moving ? 'X0 Y0 isn\u2019t set: ' : 'Couldn\u2019t move: ') + err.message + '.';
       }
     });
   }
@@ -9978,7 +10007,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       await sleep(250);
       if (!rootAlive()) throw new Error('the dialog closed');
       await readMachineState();
-      var ms = state.machine || {}, st = String(ms.status || ''), here = xyOf(ms.MPos);
+      var ms = state.machine || {}, st = String(ms.status || ''), here = mposXY(ms);
       if (!ms.connected) throw new Error('the controller disconnected during the move');
       if (/^(Alarm|Hold|Door|Check|Sleep)/.test(st)) throw new Error('the move stopped (' + st.split(':')[0] + ')');
       var at = here && Math.abs(here.x - tg.x) < JOG_WARN_MM && Math.abs(here.y - tg.y) < JOG_WARN_MM;
@@ -10003,7 +10032,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         await setZeroOn(t, status);
       } catch (err) {
         status.setAttribute('data-state', 'bad');
-        status.textContent = 'Couldn\u2019t set it: ' + err.message + '.';
+        status.textContent = (err.partial ? '' : 'Couldn\u2019t set it: ') + err.message + '.';
       }
     });
   }
@@ -10021,10 +10050,24 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         await assertNoG92();
         var gc = parseGcState((await ask('$G', 500)).lines);
         var wcsP = await resolveHoleWcs(gc), pr = pairFor(wcsP);
-        await sendHoleCommands(holeCommands(wcsP, t.tg.x, t.tg.y).concat(pr ? pairLines(pr.s.wcs, pr.s.pair, pr.s.slot, pr.base) : []), gc ? gc.imperial : null);
+        // The X0 Y0 it replaces (G54-G59, as ncSender's state has them), for the status line.
+        var was = offsetXY((state.machine || {})[String(WCS_NAMES[wcsP] || '').toLowerCase()]);
+        var lead = holeCommands(wcsP, t.tg.x, t.tg.y);
+        try {
+          await sendHoleCommands(lead.concat(pr ? pairLines(pr.s.wcs, pr.s.pair, pr.s.slot, pr.base) : []), gc ? gc.imperial : null);
+        } catch (err) {
+          // The lead offset went in but a pair line didn't: say so.
+          if (pr && /rejected/.test(err.message) && err.message.indexOf(lead[0]) < 0) {
+            var e2 = new Error(WCS_NAMES[wcsP] + ' X0 Y0 is set on ' + targetText(t) + ', but the paired ' + WCS_NAMES[pr.s.pair] + ' isn\u2019t (' + err.message + ')');
+            e2.partial = true;
+            throw e2;
+          }
+          throw err;
+        }
         status.setAttribute('data-state', 'ok');
         var away = t.p ? joggedAwayMm(t.tg) : null;
-        status.textContent = WCS_NAMES[wcsP] + ' X0 Y0 is now on ' + targetText(t) + ' (machine X ' + fmt(t.tg.x) + ', Y ' + fmt(t.tg.y) + ' mm)' +
+        status.textContent = WCS_NAMES[wcsP] + ' X0 Y0 is now on ' + targetText(t) + ' (machine X ' + fmt(t.tg.x) + ', Y ' + fmt(t.tg.y) + ' mm' +
+          (was ? '; was X ' + fmt(was.x) + ', Y ' + fmt(was.y) : '') + ')' +
           (away != null ? ', not under the spindle, which is ' + fmt(away) + ' mm from it.' : '.') +
           (pr ? ' ' + WCS_NAMES[pr.s.pair] + ' too, paired: the same X0 Y0, Z0 on ' + pr.what + '.' : '');
         await readMachineState();
@@ -10115,7 +10158,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var plateOn = !noPlate && $('mw-cut-plate').checked, plate = plateOn ? stockShown() : null;
     var ms = state.machine || {}, w = String(ms.workspace || 'G54').toUpperCase(), p = 0;
     for (var k in WCS_NAMES) if (WCS_NAMES[k] === w) p = +k;
-    var zero = p >= 1 && p <= 6 ? xyOf(ms[w.toLowerCase()]) : null, h = readHoles(), bit = cutMm('mw-cut-bit');
+    var zero = p >= 1 && p <= 6 ? offsetXY(ms[w.toLowerCase()]) : null, h = readHoles(), bit = cutMm('mw-cut-bit');
     var all = h ? cutOrder(holesToCut(holes.grid, $('mw-cut-list').checked)).map(function(q) {
       return { x: q.x, y: q.y, diaMm: 2 * holeR(q, h), label: holeName(q) };
     }) : [];
@@ -11954,6 +11997,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (!q) return;
       setZeroMode('hole');
       holes.picked = holes.grid.indexOf(q);
+      holes.hadPick = true;
       setHoleOrigin('center');
       showTab('holes');
       renderHoles(); saveSettings();
@@ -12181,7 +12225,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (state.reportInches) throw new Error('grblHAL reports positions in inches ($13=1); set $13=0 first');
       var gc = parseGcState((await ask('$G', 500)).lines);
       inches = !!(gc && gc.imperial);
-      var hh = readHoles(), here = xyOf((state.machine || {}).MPos);
+      var hh = readHoles(), here = mposXY(state.machine);
       if (!hh || !here) throw new Error('Setup needs a grid first');
       var grid = calGrid();
       var near = nearestHole(grid, here.x, here.y);
@@ -12225,7 +12269,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     try {
       await machineReady();
       if (state.reportInches) throw new Error('grblHAL reports positions in inches ($13=1); set $13=0 first');
-      var hh = readHoles(), here = xyOf((state.machine || {}).MPos);
+      var hh = readHoles(), here = mposXY(state.machine);
       if (!hh || !here) throw new Error('Setup needs a grid first');
       var name = recordCenter(here, calGrid(), hh, gen);
       note.setAttribute('data-state', 'ok');
@@ -12394,7 +12438,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       '<strong>Your spoilboard&rsquo;s holes are a precision fixture; this turns them into work zero.</strong> Jog roughly near a hole, tap <strong>Pick Nearest Hole</strong>, hold <strong>Set</strong>, and X0 Y0 is exactly on its center or edge: no edge finder, no XY probe, nothing typed, and the same zero next time. Or switch to <strong>Stock</strong>, tap the holes your pins are in, and zero on the stock pushed against them: its corner, an edge or its center, worked out from the pins. <strong>Measure Holes</strong> fits the grid to your real board, with a 3D probe or a pin centered by eye. Missing holes, T-tracks, several grids, custom pins and a profile per board each have a Help page of their own.',
       '<strong>For example:</strong> push the stock against pins in B4, B6 (its front edge) and C3 (its left edge). In <strong>Stock</strong>, tap those three holes: the stock\u2019s front left corner is a pin radius right of column 3 and behind row B, and the card above Set says so with the numbers. Hold <strong>Set</strong>: no edge finder, no XY probe, nothing typed. Pick its center (or any other dot) and it also needs the stock&rsquo;s size: type it, or jog over the far corner and press <strong>Far Corner Is Here</strong>.',
       'Puts a work offset&rsquo;s X0 Y0 on a spoilboard hole (a dog hole, say), or on a crossing of a grid lasered or engraved on the spoilboard, without moving the machine: hold <strong>Set</strong> for a second (like Go to, so a stray tap can&rsquo;t change your zero) and it sets the work offset there, without moving (G10 L2). The chips above it pick the work offset Set changes, and say so in words: <strong>active</strong> is the one ncSender is using, <strong>setting</strong> the one Set changes, <strong>paired</strong> the stock bottom offset. Tap the active one to follow whichever is active; tap another, or one under <strong>More</strong> (G58 to G59.3; the ones the Z0 macros store values in can&rsquo;t be picked), to set that one. Picking one doesn&rsquo;t switch ncSender to it: Set turns amber and says it isn&rsquo;t the active offset, and <strong>Make G55 Active</strong> (say) appears and does, while the machine is idle. Under Set&rsquo;s name, how far it moves X0 Y0. When the work offset already has the zero Set would put down, the button reads <strong>already set</strong>. The machine has to be homed and idle, since the holes are machine positions.',
-      'Click a hole on the map, or jog roughly over one and press <strong>Pick Nearest Hole</strong> to take the grid&rsquo;s exact position for the hole nearest the spindle. With no hole picked (tap the picked one again to unpick it), <strong>Set</strong> zeroes where the spindle is instead, and a paired offset follows it. It warns when the spindle is more than a third of the spacing away. Or type a hole&rsquo;s name (H3: row letter, then column; another grid&rsquo;s as 2:H3) in the box beside it and press Enter, or click the map and just start typing: in Stock mode it puts a pin in that hole (Against Pins) or the stock&rsquo;s corner on it (Corner on X0 Y0).',
+      'Click a hole on the map, or jog roughly over one and press <strong>Pick Nearest Hole</strong> to take the grid&rsquo;s exact position for the hole nearest the spindle. It warns when the spindle is more than a third of the spacing away. With no hole picked (tap the picked one again to unpick it), <strong>Set</strong> zeroes where the spindle is instead, and a paired offset follows it. Or type a hole&rsquo;s name (H3: row letter, then column; another grid&rsquo;s as 2:H3) in the box beside it and press Enter, or click the map and just start typing: in Stock mode it puts a pin in that hole (Against Pins) or the stock&rsquo;s corner on it (Corner on X0 Y0).',
       '<p><strong>Measure Holes</strong> (Setup unlocked) fits Setup&rsquo;s spacing, insets and Turn to your real holes. Measure two or more far apart, then <strong>Apply to Setup</strong>.</p>' +
         '<p><strong>Measure with</strong> picks how; only that way&rsquo;s buttons show, and it opens on by eye, so a pin is never sent probing.</p><ul>' +
         '<li><strong>By eye:</strong> a pin, dowel or V-bit in the spindle. Jog it into the hole&rsquo;s mouth until the gap is even all around, press <strong>Centered by Eye</strong>. Nothing moves.</li>' +
@@ -12410,7 +12454,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         '<li><strong>Hole:</strong> the dots pick where on the hole: its center, or an edge or corner of the hole one hole radius out in machine X and Y (back is +Y, right is +X). For a part on a pin, a flip pin, a jig&rsquo;s home hole, or moving around the bed.</li>' +
         '<li><strong>Stock:</strong> the dots pick a point on the stock. A placed stock stays put while you pick holes in Hole mode.</li></ul>' +
         '<p>Beside the map, the card with the dots says where X0 Y0 goes, with the numbers, and how far Set moves the work offset and from where (a hole&rsquo;s dot or the stock&rsquo;s, when it&rsquo;s on one). A move of exactly a hole or pin radius from an unnamed spot is flagged: the usual sign of the wrong dot. Go to and Set stay at the bottom, in the same place in both modes.</p>',
-      '<strong>Go to Selected</strong> (its label names the point, e.g. <strong>Go to B4 &middot; back right</strong> or <strong>Go to Stock Front Left</strong>; Set&rsquo;s does too) moves the spindle over that point: up to ncSender&rsquo;s Safe Z first (machine Z0 when none is set; never down, so above it the spindle stays at its height), then across, in machine coordinates. Tick <strong>Go to also sets XY0</strong> (under the buttons; it&rsquo;s remembered) and it becomes <strong>Go &amp; Set</strong>: once the spindle has stopped on the point it sets X0 Y0 there as Set does, paired offset too. A move that&rsquo;s stopped, held or jogged away sets nothing; untick it to check a far hole without changing your zero. A side of a hole that would land in a keepout zone or outside the travel can&rsquo;t be used. Like ncSender&rsquo;s XY0, hold it for a second; let go early and nothing moves. In <strong>Stock</strong> mode, <strong>Go to Stock Center</strong> (under Go to and Set) moves over the stock&rsquo;s center the same way, whichever dot X0 Y0 is on: handy for checking the stock, or for work from its center.',
+      '<strong>Go to Selected</strong> (its label names the point, e.g. <strong>Go to B4 &middot; back right</strong> or <strong>Go to Stock Front Left</strong>; Set&rsquo;s does too) moves the spindle over that point: up to ncSender&rsquo;s Safe Z first (machine Z0 when none is set; never down, so above it the spindle stays at its height), then across, in machine coordinates. Tick <strong>Go to also sets XY0</strong> (under the buttons; it&rsquo;s remembered) and it becomes <strong>Go &amp; Set</strong> (its hint names the offset): once the spindle has stopped on the point it sets X0 Y0 there as Set does, paired offset too. A move that&rsquo;s stopped, held or jogged away sets nothing; untick it to check a far hole without changing your zero. A side of a hole that would land in a keepout zone or outside the travel can&rsquo;t be used. Like ncSender&rsquo;s XY0, hold it for a second; let go early and nothing moves. In <strong>Stock</strong> mode, <strong>Go to Stock Center</strong> (under Go to and Set) moves over the stock&rsquo;s center the same way, whichever dot X0 Y0 is on, and never sets anything: handy for checking the stock, or for work from its center.',
       'On the map, the cross is the work offset&rsquo;s X0 Y0 now and the silver ring with a dot in it is the spindle, as ncSender&rsquo;s Top view shows it from above (the dot is the bit&rsquo;s center). The numbers along the bottom (X) and right (Y) are machine coordinates in ncSender&rsquo;s units.',
       'Keepout zones that are on (ncSender Pro&rsquo;s, every one that&rsquo;s on, and the ATCi tool rack&rsquo;s, $684&ndash;$687) show in red, as in QuickCut&rsquo;s Wasteboard Surfacing. Holes that reach into one are dimmed and can&rsquo;t be picked, and Pick Nearest Hole skips them.',
       '<strong>Setup</strong>: the hole diameter, the center-to-center spacing along X and Y, and the insets from machine X0 Y0 to the first hole&rsquo;s center. To find the insets, pick any hole on the map, jog the bit over its real center and press <strong>Grab B3 Center</strong> (the button names the picked hole): the insets are set so that hole is under the bit, with a warning if that&rsquo;s more than half a spacing from where Setup had it. With no hole picked it&rsquo;s <strong>Grab First Hole Center</strong>: the bit over the first hole, or any hole when the first is less than one spacing from machine X0 Y0. The machine must be connected and homed. The machine&rsquo;s travel and which way it runs come from grblHAL ($130 / $131, $22 / $23).',
@@ -12694,7 +12738,10 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     setTimeout(function() {
       var el = $('mw-hole-go'), a = document.activeElement;
       if (!rootAlive() || !el || help.tab !== 'holes' || !el.offsetParent || el.disabled) return;
-      if (a && a !== el && ROOT.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      // Not on a touch screen, where it would pop up the on-screen keyboard
+      // over the map; nor from a field the user is typing in (ncSender's too).
+      if (window.matchMedia && !window.matchMedia('(any-pointer: fine)').matches) return;
+      if (a && a !== el && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
       el.focus({ preventScroll: true });
     }, 60);
   }

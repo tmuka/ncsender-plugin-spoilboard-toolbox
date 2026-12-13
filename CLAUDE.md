@@ -94,7 +94,9 @@ Stock top is `spoilboard + thickness`, with the thickness typed or measured by p
     when Set would set the program's work offset.
     With no hole picked (Hole) or no stock placed (Stock), `pickTarget()` returns the spindle's position
     (`{ spindle: true }`, homed only): Set and its pair use it, Go to stays off; tapping the picked hole again
-    unpicks it (`unpickHole`).
+    unpicks it (`unpickHole`). Only when nothing was meant: a pick the map lost (`holes.hadPick`) or a stock
+    started but not usable (`stockStarted`) gives null, so Set is off. Machine positions and offsets from
+    ncSender's state go through `mposXY` / `offsetXY` (mm, also with grblHAL's `$13=1`).
     **Go to also sets XY0** (`#mw-goto-sets`, saved as `gotoSets`, off by default) makes Go to Go & Set: `assertNoG92`
     before moving, `waitArrived` (idle within `JOG_WARN_MM` of the point; Hold / Alarm / a jog throws), then `setZeroOn`,
     which is Set's work shared with `setHoleZero`.

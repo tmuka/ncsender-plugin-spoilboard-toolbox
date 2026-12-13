@@ -524,16 +524,18 @@ or corner one hole radius out (back is +Y, right is +X), e.g. back right for a s
 Left**, and Set's does too) moves the spindle over that point, lifting to ncSender's Safe Z first (machine Z0
 when none is set; it never moves down, so a spindle already above Safe Z stays there). Like ncSender's
 XY0, hold it for a second, since it moves the machine. Tick **Go to also sets XY0** (under the buttons;
-it's remembered) and the button becomes **Go & Set**: once the spindle has stopped on the point, it sets
-X0 Y0 there as Set does, and the paired offset too. It checks for a G92 offset before moving, and a move
+it's remembered) and the button becomes **Go & Set** (its hint names the offset it sets): once the spindle
+has stopped on the point, it sets X0 Y0 there as Set does, and the paired offset too. It checks for a G92 offset before moving, and a move
 that's held, stopped or jogged away sets nothing. Untick it to check a far hole without changing your zero.
 A side of a hole that would land in a keepout
 zone or outside the travel can't be used. In **Stock** mode, **Go to Stock Center** (beside Probe Stock Top) moves over
-the stock's center the same way (hold it), whichever dot X0 Y0 is on.
+the stock's center the same way (hold it), whichever dot X0 Y0 is on; it never sets anything.
 **Set G54 XY** (hold it for a second too, so a stray tap can't move your zero) sends
 `G21 G10 L2 P1 X… Y…`, which sets that work offset without moving anything. With no hole picked (tap
 the picked hole again to unpick it), or in Stock mode with no stock placed, Set uses the spindle's position
-instead (**Set G54 XY0 · Spindle**), like ncSender's XY0 but with a paired offset following it. The
+instead (**Set G54 XY0 · at Spindle**), like ncSender's XY0 but with a paired offset following it. A picked
+hole the map loses (Setup changed, hidden or excluded), or a stock that's started but can't be placed yet,
+leaves Set off rather than falling back to the spindle. The status line gives the X0 Y0 it replaced. The
 menu beside it picks the offset: **Active** (the default) asks the controller which one is in use, so
 G59.1–G59.3 work too, or pick any of G54–G59.3; the spare offsets the Z0 macros store values in are
 left out. It needs a homed, idle machine, since the holes are machine positions. The travel and its
