@@ -100,7 +100,7 @@ Stock top is `spoilboard + thickness`, with the thickness typed or measured by p
     **Go to also sets XY0** (`#mw-goto-sets`, saved as `gotoSets`, off by default) makes Go to Go & Set: `assertNoG92`
     before moving, `waitArrived` (idle within `JOG_WARN_MM` of the point; Hold / Alarm / a jog throws), then `setZeroOn`,
     which is Set's work shared with `setHoleZero`. While ticked (Hole mode), the typed hole's Go (`#mw-hole-go-btn`,
-    `typedGoHolds`, `renderTypedGo`) is a hold button too: `goSetTyped` picks the typed hole, then `goToHole`. Enter only picks.
+    `typedGoHolds`, `renderTypedGo`) is a hold button too: `goSetTyped` picks the typed hole, then `goToHole`. Holding Enter in the box holds that button.
   - XY0 Picker layout (0.5.17): Hole / Stock and zoom above the map, Pick Nearest Hole / favorites / Exclude below
     it; beside it (`mw-tall`, the side column capped at the map's height so the dock stays in view) or under it in
     two columns (`mw-bar-two`): the target card, the Z0 fold (`renderZFold`: summary, Stock top / Spoilboard, a side

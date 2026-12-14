@@ -526,8 +526,8 @@ when none is set; it never moves down, so a spindle already above Safe Z stays t
 XY0, hold it for a second, since it moves the machine. Tick **Go to also sets XY0** (under the buttons;
 it's remembered) and the button becomes **Go & Set** (its hint names the offset it sets): once the spindle
 has stopped on the point, it sets X0 Y0 there as Set does, and the paired offset too. While it's ticked, the **Go** beside the hole-name box
-becomes a hold **Go & Set** as well: type H3 and hold it to pick that hole, move there and set it (Enter in the
-box only picks, so a keypress never moves the machine). It checks for a G92 offset before moving, and a move
+becomes a hold **Go & Set** as well: type H3 and hold it (or hold Enter) to pick that hole, move there and set
+it. A quick tap of Enter only says to hold it; unticked, Enter just picks the hole. It checks for a G92 offset before moving, and a move
 that's held, stopped or jogged away sets nothing. Untick it to check a far hole without changing your zero.
 A side of a hole that would land in a keepout
 zone or outside the travel can't be used. In **Stock** mode, **Go to Stock Center** (beside Probe Stock Top) moves over
