@@ -9,6 +9,10 @@ What's new in each release of Spoilboard Toolbox (Zero Swapper before 0.3.36). I
 
 - **Go & Set from the hole-name box in Stock mode too.** With **Go to also sets XY0** ticked, a tap of Enter still puts a pin in the typed hole (Against Pins) or the stock's corner on it (Corner on X0 Y0); hold Enter (or the Go & Set beside the box) and it does that, then moves over the stock's X0 Y0 dot and sets it. A hold never takes a pin out, and with the box empty it goes to the stock as placed.
 
+### 🔧 Better
+
+- **Go & Set starts moving right away.** It used to wait almost a second before moving, and another second and a half before setting, while it read the controller's offsets. It now goes on as soon as the controller's reply is in, so the move starts about 0.1 s after the hold. Set, Pair and the other buttons that read the offsets are quicker too.
+
 ## 0.5.26: Go & Set in one hold
 
 ### ✨ New

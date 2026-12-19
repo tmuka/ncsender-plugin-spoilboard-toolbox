@@ -192,7 +192,7 @@ Work offsets are kept in grblHAL's non-volatile storage, so the values survive p
   - `safeZHeight` (a machine Z in mm);
   - `probe['standard-block'].zThickness` (mm), which pre-fills the block thickness.
 - `POST /api/send-command`: `{ status: 'success' | 'error' }`. Replies arrive as `cnc-data` window messages,
-  collected for a short wait (`ask`) to read `$G`, `$#` and the expression test `#1=[1+1]`.
+  collected for a short wait (`ask`) to read `$G`, `$#` and the expression test `#1=[1+1]`; `$#` and `$G` end as soon as their report and its `ok` are in (`askComplete`), the wait being only the longest.
 - `/api/m98-macros`:
   - `GET` lists;
   - `POST` with `id: 0` auto-assigns an id;

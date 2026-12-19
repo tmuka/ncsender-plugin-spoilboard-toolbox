@@ -5741,7 +5741,19 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     }
     return buf;
   }
-  // END pure
+  // Whether a $# or $G reply is all in: one of its report lines, then the ok
+// (or error) that closes it. Any other command waits out its time.
+function askComplete(command, lines) {
+  var report = command === '$#' ? /^\[(G5[4-9]|G28|G30|G92|TLO|PRB)/ : command === '$G' ? /^\[GC:/ : null;
+  if (!report) return false;
+  var seen = false;
+  for (var i = 0; i < lines.length; i++) {
+    if (report.test(lines[i])) seen = true;
+    else if (seen && /^(ok|error)/i.test(lines[i])) return true;
+  }
+  return false;
+}
+// END pure
 
   var state = { imperial: false, capturing: null, safeZMm: null, safeZCommand: false, devRotated: false };
   // Development only: localStorage sbt-dev = 1 (or the local test page)
@@ -5762,6 +5774,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (!rootAlive()) { window.removeEventListener('message', onMessage); return; }
     if (!ev.data || ev.data.type !== 'cnc-data' || !state.capturing) return;
     cncText(ev.data.data).split(/\r?\n/).forEach(function(l) { if (l.trim()) state.capturing.push(l.trim()); });
+    if (state.captureDone) state.captureDone();
   }
   window.addEventListener('message', onMessage);
 
@@ -5821,16 +5834,24 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // One question at a time: the replies are captured from the shared
   // console stream, so a second ask() waits for the first.
   var askChain = Promise.resolve();
+  // $# and $G end early, once their report and the ok after it are in
+  // (askComplete); waitMs is then only the longest wait.
   function ask(command, waitMs) {
     var run = askChain.then(async function() {
       state.capturing = [];
       var lines = state.capturing;
       try {
         var r = await sendCommand(command);
-        await new Promise(function(res) { setTimeout(res, waitMs || 600); });
+        await new Promise(function(res) {
+          var timer = setTimeout(res, waitMs || 600);
+          var check = function() { if (askComplete(command, lines)) { clearTimeout(timer); res(); } };
+          state.captureDone = check;
+          check();
+        });
         return { ok: r.ok, body: r.body, lines: lines };
       } finally {
         state.capturing = null;
+        state.captureDone = null;
       }
     });
     askChain = run.catch(function() {});
