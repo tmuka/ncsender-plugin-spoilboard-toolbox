@@ -881,7 +881,7 @@
           <svg class="mw-hole-map" id="mw-hole-map" role="img" tabindex="-1" aria-label="The machine's travel with the spoilboard's dog holes or grid crossings; click one to pick it, or type its name (H3)."></svg>
           <div class="mw-mapstrip" id="mw-mapstrip">
             <button type="button" class="mw-btn mw-btn-small" id="mw-hole-nearest" title="Pick the hole nearest the spindle: jog roughly over a hole, then use the grid's exact position. In Stock mode it does what tapping that hole does: Against Pins, a pin in it; Corner on X0 Y0, the stock's corner on it.">Pick Nearest Hole</button>
-            <form class="mw-hole-go" id="mw-hole-go-form" autocomplete="off"><input class="mw-input" type="text" id="mw-hole-go" spellcheck="false" maxlength="16" placeholder="H3" aria-label="Hole name" title="Type a hole's name (its row letter, then its column: H3) and press Enter: in Hole mode it picks it; in Stock mode, Against Pins, it puts a pin in it (or takes it out); Corner on X0 Y0, it puts the stock's corner on it, as a favorite does. With the map clicked, just start typing. Another grid's hole: its number first, 2:H3. With Go to also sets XY0 ticked, a tap of Enter still picks it; hold Enter (or Go &amp; Set beside it) to pick, move and set. With the box empty, the hold goes to the hole already picked."><button type="button" class="mw-btn mw-btn-small mw-btn-quiet mw-typed-go" id="mw-hole-go-btn"><span class="mw-hold-fill"></span><span class="mw-hold-label" id="mw-hole-go-text">Go</span><span class="mw-hold-hint" id="mw-hole-go-hint" style="display: none">Hold</span></button></form>
+            <form class="mw-hole-go" id="mw-hole-go-form" autocomplete="off"><input class="mw-input" type="text" id="mw-hole-go" spellcheck="false" maxlength="16" placeholder="H3" aria-label="Hole name" title="Type a hole's name (its row letter, then its column: H3) and press Enter: in Hole mode it picks it; in Stock mode, Against Pins, it puts a pin in it (or takes it out); Corner on X0 Y0, it puts the stock's corner on it, as a favorite does. With the map clicked, just start typing. Another grid's hole: its number first, 2:H3. With Go to also sets XY0 ticked, a tap of Enter still does that; hold Enter (or Go &amp; Set beside it) to pick, move and set. With the box empty, the hold goes to the hole already picked (Stock mode: to the stock as placed, at its X0 Y0 dot)."><button type="button" class="mw-btn mw-btn-small mw-btn-quiet mw-typed-go" id="mw-hole-go-btn"><span class="mw-hold-fill"></span><span class="mw-hold-label" id="mw-hole-go-text">Go</span><span class="mw-hold-hint" id="mw-hole-go-hint" style="display: none">Hold</span></button></form>
             <span class="mw-favs" id="mw-favs"></span>
             <span class="mw-mapstrip-end"><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-block-area" aria-pressed="false" title="Mark a clamp or fixture on the map for this job: drag a rectangle. This map then won't pick its holes, and Go to and Set won't target a point inside it. It's only a reminder for this picker: jogging, jobs and the keyboard macros don't know about it. Tap an excluded area to remove it.">Exclude Picks</button><button type="button" class="mw-btn mw-btn-small mw-btn-quiet" id="mw-block-clear" hidden title="Remove every excluded area.">Clear Exclusions</button></span>
           </div>
@@ -7144,16 +7144,25 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     ROOT.addEventListener('input', function(evt) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(evt.target.tagName)) saveLater(); });
     window.addEventListener('pagehide', saveNow);
     $('mw-unit-badge').textContent = state.imperial ? 'IMPERIAL (in)' : 'METRIC (mm)';
-    // Enter and the Go button pick the typed hole; with Go to also sets XY0
-    // ticked (Hole mode) a quick tap still picks it, and held a second (like
+    // Enter and the Go button pick the typed hole (Stock mode: a pin in it, or
+    // the stock's corner on it); with Go to also sets XY0 ticked a quick tap still does that, and held a second (like
     // every button that moves the machine) they pick it, move there and set
     // X0 Y0. With the box empty, the hold goes to the hole already picked.
     $('mw-hole-go-form').addEventListener('submit', function(evt) { evt.preventDefault(); goToTypedHole(); });
     var tapPick = function() {
       stopHold(false, $('mw-hole-go-btn'));
-      var had = $('mw-hole-go').value.trim();
+      var had = $('mw-hole-go').value.trim(), typed = had ? holes.grid[findHoleByName(had).i] : null;
       if (had && goToTypedHole() === false) return;
       var st = $('mw-hole-status');
+      if (holes.zeroMode === 'stock') {
+        if (st.getAttribute('data-state') === 'bad' && st.textContent) return;
+        if (typed && holes.stockBy === 'pins' && !st.textContent) st.setAttribute('data-state', 'ok'), st.textContent = (holes.pins.indexOf(holeKey(typed)) >= 0 ? 'A pin in ' : 'Pin taken out of ') + holeName(typed) + '.';
+        var hint = 'Hold Enter (or Go & Set) for a second to move to the stock\u2019s X0 Y0 and set it.';
+        if (!stockGoTarget()) { if (!had || !st.textContent) { st.setAttribute('data-state', 'ok'); st.textContent = 'Type a hole and tap Enter to place the stock; then ' + hint.charAt(0).toLowerCase() + hint.slice(1); } return; }
+        st.setAttribute('data-state', 'ok');
+        st.textContent = (st.textContent ? st.textContent.replace(/\s*$/, ' ') : '') + hint;
+        return;
+      }
       var h = holes.picked != null && holes.grid[holes.picked];
       st.setAttribute('data-state', 'ok');
       st.textContent = h ? holeName(h) + ' picked. Hold Enter (or Go & Set) for a second to move there and set X0 Y0.'
@@ -9213,7 +9222,13 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // Pins: a pin in or out), and in Corner on X0 Y0 what a favorite does.
   // The typed hole's Go holds to go and set while Go to also sets XY0 is
   // ticked, in Hole mode.
-  function typedGoHolds() { return holes.zeroMode !== 'stock' && $('mw-goto-sets').checked; }
+  function typedGoHolds() { return $('mw-goto-sets').checked; }
+  // Stock mode: the stock's X0 Y0 dot when the stock is placed and Go to
+  // could go there (not the spindle fallback), else null.
+  function stockGoTarget() {
+    if (holes.zeroMode !== 'stock') return null;
+    try { var t = usableTarget(); return t && !t.spindle ? t : null; } catch (e) { return null; }
+  }
   function renderTypedGo() {
     var b = $('mw-hole-go-btn'), on = typedGoHolds();
     b.classList.toggle('mw-hold-btn', on);
@@ -9221,8 +9236,10 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     $('mw-hole-go-text').textContent = on ? 'Go & Set' : 'Go';
     $('mw-hole-go-hint').style.display = on ? '' : 'none';
     b.disabled = on && holes.busy;
-    b.title = on ? 'Hold to pick the hole typed beside it (or keep the picked one), move over it (up to ncSender\u2019s Safe Z, then across) and make it X0 Y0 of ' + WCS_NAMES[holeWcs()] + ', as Go & Set does. Holding Enter in the box does the same; a tap only picks.'
-      : 'Pick the hole typed beside it (Enter does the same).';
+    var stock = holes.zeroMode === 'stock';
+    b.title = !on ? (stock ? (holes.stockBy === 'pins' ? 'Put a pin in the hole typed beside it, or take it out (Enter does the same).' : 'Put the stock\u2019s corner on the hole typed beside it (Enter does the same).') : 'Pick the hole typed beside it (Enter does the same).')
+      : stock ? 'Hold to ' + (holes.stockBy === 'pins' ? 'put a pin in the hole typed beside it (if it has none)' : 'put the stock\u2019s corner on the hole typed beside it') + ', then move over the stock\u2019s X0 Y0 dot (up to ncSender\u2019s Safe Z, then across) and make it X0 Y0 of ' + WCS_NAMES[holeWcs()] + ', as Go & Set does. With the box empty it goes to the stock as placed. Holding Enter in the box does the same; a tap only places, as Enter always has.'
+      : 'Hold to pick the hole typed beside it (or keep the picked one), move over it (up to ncSender\u2019s Safe Z, then across) and make it X0 Y0 of ' + WCS_NAMES[holeWcs()] + ', as Go & Set does. Holding Enter in the box does the same; a tap only picks.';
   }
   // Go & Set from the typed hole's Go: pick what's typed, then Go & Set.
   async function goSetTyped() {
@@ -9231,9 +9248,16 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       var f = findHoleByName(box.value);
       if (f.i == null) { status.setAttribute('data-state', 'bad'); status.textContent = f.why || 'Type a hole\u2019s name, e.g. H3.'; return; }
       box.value = '';
-      pickHole(f.i);
+      if (holes.zeroMode !== 'stock') pickHole(f.i);
+      else if (holes.stockBy !== 'pins') stockOnFavorite(holes.grid[f.i]);
+      else if (holes.pins.indexOf(holeKey(holes.grid[f.i])) < 0) {
+        togglePin(f.i);  // a hold only adds a pin, never takes one out
+        if (status.getAttribute('data-state') === 'bad' && status.textContent) return;
+      }
     }
-    if (!holes.grid[holes.picked]) { status.setAttribute('data-state', 'bad'); status.textContent = 'Type a hole\u2019s name (e.g. H3) or pick one on the map first.'; return; }
+    if (holes.zeroMode === 'stock') {
+      if (!stockGoTarget()) { status.setAttribute('data-state', 'bad'); status.textContent = holes.stockBy === 'pins' ? 'Place the stock first: it needs its pins (type each pin hole and tap Enter) and a size that fits the bed.' : 'Place the stock first: type the hole for its corner, and give it a size that fits the bed.'; return; }
+    } else if (!holes.grid[holes.picked]) { status.setAttribute('data-state', 'bad'); status.textContent = 'Type a hole\u2019s name (e.g. H3) or pick one on the map first.'; return; }
     await goToHole();
   }
   function goToTypedHole() {
@@ -12510,7 +12534,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         '<li><strong>Hole:</strong> the dots pick where on the hole: its center, or an edge or corner of the hole one hole radius out in machine X and Y (back is +Y, right is +X). For a part on a pin, a flip pin, a jig&rsquo;s home hole, or moving around the bed.</li>' +
         '<li><strong>Stock:</strong> the dots pick a point on the stock. A placed stock stays put while you pick holes in Hole mode.</li></ul>' +
         '<p>Beside the map, the card with the dots says where X0 Y0 goes, with the numbers, and how far Set moves the work offset and from where (a hole&rsquo;s dot or the stock&rsquo;s, when it&rsquo;s on one). A move of exactly a hole or pin radius from an unnamed spot is flagged: the usual sign of the wrong dot. Go to and Set stay at the bottom, in the same place in both modes.</p>',
-      '<strong>Go to Selected</strong> (its label names the point, e.g. <strong>Go to B4 &middot; back right</strong> or <strong>Go to Stock Front Left</strong>; Set&rsquo;s does too) moves the spindle over that point: up to ncSender&rsquo;s Safe Z first (machine Z0 when none is set; never down, so above it the spindle stays at its height), then across, in machine coordinates. Tick <strong>Go to also sets XY0</strong> (under the buttons; it&rsquo;s remembered) and it becomes <strong>Go &amp; Set</strong> (its hint names the offset): once the spindle has stopped on the point it sets X0 Y0 there as Set does, paired offset too. The <strong>Go</strong> beside the hole-name box does the same while it&rsquo;s ticked: type H3 and tap Enter to pick it, then hold Enter (or <strong>Go &amp; Set</strong>) to move there and set it; or hold straight away to do both. A move that&rsquo;s stopped, held or jogged away sets nothing; untick it to check a far hole without changing your zero. A side of a hole that would land in a keepout zone or outside the travel can&rsquo;t be used. Like ncSender&rsquo;s XY0, hold it for a second; let go early and nothing moves. In <strong>Stock</strong> mode, <strong>Go to Stock Center</strong> (under Go to and Set) moves over the stock&rsquo;s center the same way, whichever dot X0 Y0 is on, and never sets anything: handy for checking the stock, or for work from its center.',
+      '<strong>Go to Selected</strong> (its label names the point, e.g. <strong>Go to B4 &middot; back right</strong> or <strong>Go to Stock Front Left</strong>; Set&rsquo;s does too) moves the spindle over that point: up to ncSender&rsquo;s Safe Z first (machine Z0 when none is set; never down, so above it the spindle stays at its height), then across, in machine coordinates. Tick <strong>Go to also sets XY0</strong> (under the buttons; it&rsquo;s remembered) and it becomes <strong>Go &amp; Set</strong> (its hint names the offset): once the spindle has stopped on the point it sets X0 Y0 there as Set does, paired offset too. The <strong>Go</strong> beside the hole-name box does the same while it&rsquo;s ticked: type H3 and tap Enter to pick it, then hold Enter (or <strong>Go &amp; Set</strong>) to move there and set it; or hold straight away to do both. In <strong>Stock</strong> mode a tap places the pin or corner as usual, and a hold also moves over the stock&rsquo;s X0 Y0 dot and sets it (a hold never takes a pin out). A move that&rsquo;s stopped, held or jogged away sets nothing; untick it to check a far hole without changing your zero. A side of a hole that would land in a keepout zone or outside the travel can&rsquo;t be used. Like ncSender&rsquo;s XY0, hold it for a second; let go early and nothing moves. In <strong>Stock</strong> mode, <strong>Go to Stock Center</strong> (under Go to and Set) moves over the stock&rsquo;s center the same way, whichever dot X0 Y0 is on, and never sets anything: handy for checking the stock, or for work from its center.',
       'On the map, the cross is the work offset&rsquo;s X0 Y0 now and the silver ring with a dot in it is the spindle, as ncSender&rsquo;s Top view shows it from above (the dot is the bit&rsquo;s center). The numbers along the bottom (X) and right (Y) are machine coordinates in ncSender&rsquo;s units.',
       'Keepout zones that are on (ncSender Pro&rsquo;s, every one that&rsquo;s on, and the ATCi tool rack&rsquo;s, $684&ndash;$687) show in red, as in QuickCut&rsquo;s Wasteboard Surfacing. Holes that reach into one are dimmed and can&rsquo;t be picked, and Pick Nearest Hole skips them.',
       '<strong>Setup</strong>: the hole diameter, the center-to-center spacing along X and Y, and the insets from machine X0 Y0 to the first hole&rsquo;s center. To find the insets, pick any hole on the map, jog the bit over its real center and press <strong>Grab B3 Center</strong> (the button names the picked hole): the insets are set so that hole is under the bit, with a warning if that&rsquo;s more than half a spacing from where Setup had it. With no hole picked it&rsquo;s <strong>Grab First Hole Center</strong>: the bit over the first hole, or any hole when the first is less than one spacing from machine X0 Y0. The machine must be connected and homed. The machine&rsquo;s travel and which way it runs come from grblHAL ($130 / $131, $22 / $23).',
